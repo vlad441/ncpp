@@ -96,11 +96,11 @@ namespace ncpp {
 		//https://gcc.gnu.org/bugzilla/show_bug.cgi?id=58909
 		struct ConditionVariable; typedef condition_variable CondV; struct Signal;
 		
-		#define _MOVE_T Thread 
+		#define _MOVE_T Thread
 		
-		//#if defined(__GNUC__) && __GNUC__ >= 4 //TODO: tmp fix for gcc 3.4.2: move_semantics.hpp:13: error: `ncpp::Thread::Thread(const ncpp::Thread&)' is private (ncpp::Timers::add, _TimerThr.steal)
+		#if defined(__GNUC__) && __GNUC__ >= 4 //TODO: tmp fix for gcc 3.4.2: move_semantics.hpp:13: error: `ncpp::Thread::Thread(const ncpp::Thread&)' is private (ncpp::Timers::add, _TimerThr.steal)
 		#define _MOVE_T_NOCOPY
-		//#endif
+		#endif
 		
 		#include "../base/move_semantics.hpp"
 		friend void swap(Thread& t1, Thread& t2){ if(&t1==&t2) return; Thread::Id tmpId=t1._thr; t1._thr=t2._thr; t2._thr=tmpId; 

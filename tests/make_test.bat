@@ -72,7 +72,7 @@ set DBG_LNK_FLAGS=-I. -L. %ARCH_FLAG% -lws2_32 -lpsapi -liphlpapi
 ::-D_WIN32_WINNT=0x0501 | 0x0600 | 0x0A00; GCC 3.4 _WIN32_WINNT=0x0400; GCC >=13 _WIN32_WINNT=0x0A00;
 ::if "%COMPILER%"=="GCC" set DBG_LNK_FLAGS=%ARCH_FLAG% -nodefaultlibs -lws2_32 -lpsapi -liphlpapi -lsupc++ -lpthread -lmingw32 -lmingwex -lmsvcrt -lgcc -ladvapi32 -lkernel32
 ::if "%COMPILER%"=="CLANG" set DBG_LNK_FLAGS=%ARCH_FLAG% -nodefaultlibs -lws2_32 -lpsapi -liphlpapi -lpthread -lc++ -lclang_rt.builtins-i386 -lmingw32 -lmingwex -lmsvcrt -ladvapi32 -luser32 -lkernel32
-if "%COMPILER%"=="CLANG" (set "DBG_LNK_FLAGS=%DBG_LNK_FLAGS% -pthread -flto")
+if "%COMPILER%"=="CLANG" (set "DBG_LNK_FLAGS=%DBG_LNK_FLAGS% -pthread")
 
 set D_LNK_FLAGS=-s %GCC_LIBS% %DBG_LNK_FLAGS%
 set LNK_FLAGS=-static %D_LNK_FLAGS%

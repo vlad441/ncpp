@@ -58,7 +58,7 @@ inline long _syscall6(long n, long a1, long a2, long a3, long a4, long a5, long 
     asm volatile ("ecall" : "+r"(a0) : "r"(a7), "r"(a1_reg), "r"(a2_reg), "r"(a3_reg), "r"(a4_reg), "r"(a5_reg) : "memory"); return a0; }
 #endif
 
-#ifdef __x86_64__ //=== x86_64 syscall table ===
+#ifdef __x86_64__ //========= x86_64 syscall table =========
 #define SYS_read 0
 #define SYS_write 1
 #define SYS_open 2
@@ -73,7 +73,7 @@ inline long _syscall6(long n, long a1, long a2, long a3, long a4, long a5, long 
 #define SYS_munmap 11
 #define SYS_exit 60
 
-#elif defined(__i386__) || defined(__i686__) // === x86 32 bit syscall table ===
+#elif defined(__i386__) || defined(__i686__) // ========= x86 32 bit syscall table =========
 #define SYS_restart_syscall 0
 #define SYS_exit 1
 #define SYS_fork 2

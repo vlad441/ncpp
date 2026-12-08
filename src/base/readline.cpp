@@ -20,8 +20,8 @@ long read(int fd, void *buf, size_t count);
 #ifdef __cplusplus
 }
 namespace ncpp {
-	String readline(){ String input; const char BLOCK_SIZE = 64;
-	#ifdef _WIN32
+	String readline(){ String input; const int BLOCK_SIZE = 64;
+	#ifdef _WIN32 //cmd.exe / conhost.exe / PowerShell - ограничение буфера при интерактивный вводе строки до ~254 байт (Windows Terminal - лимит не достигнут)
 		wchar_t wbuff[BLOCK_SIZE]; unsigned long wCharsCnt = 0;
 		while(true){ if(!ReadConsoleW(GetStdHandle(STD_INPUT_HANDLE), wbuff, BLOCK_SIZE, &wCharsCnt, 0)){ return input; } if(wCharsCnt == 0){ break; }
 			int size = WideCharToMultiByte(65001, 0, wbuff, wCharsCnt, NULL, 0, NULL, NULL); if(size <= 0) return input;

@@ -30,8 +30,24 @@ void subm(){ if(currtest.empty()){ color[0]=0; performance::start(); return; } t
 }
 void NextTest(const CString& str){ subm(); currtest=str; }
 
-void TIME_DIFF(const CString& descr, long long oldtime){ cons.setColor(6) << descr; 
-	cons.setColor(3) << dtos((GetTimestamp('u')-oldtime)/1000.0, 3); cons.setColor(5) << " msec\n"; cons.reset(); }
+double TIME_DIFF(const CString& descr, long long oldtime){ cons.setColor(6) << descr; double delta=(GetTimestamp('u')-oldtime)/1000.0;
+	cons.setColor(3) << dtos(delta, 3); cons.setColor(5) << " msec\n"; cons.reset(); return delta; }
+	
+// long long SHOW_BYTES(const CString& descr, long long bytes, char cnt=2, bool showbytes=false){ cons << descr; double value=0; String valStr; 
+	// if(bytes<1024){ value=bytes; valStr=" B"; }
+	// else if(bytes<1048576){ value=bytes/1024.0; valStr=" Kb"; }
+	// else if(bytes<1073741824){ value=bytes/1048576.0; valStr=" Mb"; }
+	// else if(bytes<1099511627776){ value=bytes/1073741824.0; valStr=" Gb"; }
+	// else{ value=bytes/1099511627776.0; valStr=" Tb"; }
+	// cons.setColor(3) << dtos(value, cnt); cons.reset() << valStr; 
+	// if(showbytes){ cons << " (" << dtos(bytes, '\'') << " bytes)"; } cons << "\n"; return bytes; }
+	
+// String BytesToStr(long long bytes=-1, char cnt=2){
+	// if(bytes<1024) return dtos(bytes)+" B";
+	// if(bytes<1048576) return dtos(bytes/1024.0, cnt)+" Kb";
+	// if(bytes<1073741824) return dtos(bytes/1048576.0, cnt)+" Mb";
+	// if(bytes<1099511627776) return dtos(bytes/1073741824.0, cnt)+" Gb";
+	// return dtos(bytes/1099511627776.0, cnt)+" Tb"; }
 
 template <typename T1, typename T2> void TEST_EQ(const T1& v1, const T2& v2){ if(v1!=v2) errs++; }
 template <typename T1, typename T2> void TEST_NE(const T1& v1, const T2& v2){ if(v1==v2) errs++; }
@@ -47,6 +63,7 @@ template <typename T1, typename T2> void TEST_NE_W(const T1& v1, const T2& v2){ 
 void Sys_module_test();
 #include "units/module-structs.cpp" //Module_Structs_test();
 #include "units/module-crypto.cpp" //Module_Crypto_test();
+#include "units/module-sys.cpp" //Module_Sys_test()();
 
 #if defined(_WIN32) && _WIN32_WINNT >= 0x0600 // Win Vista
 void __attribute__((constructor)) _init_chcp(){ SetConsoleOutputCP(CP_UTF8); SetConsoleCP(CP_UTF8); } //CP_UTF8=65001
@@ -68,6 +85,7 @@ int main(int argc, char* argv[]){ CLIArgs(argc, argv); print(NCPP_COMPILE_INFO);
 	Module_Base_test();
 	Module_Structs_test();
 	Module_Crypto_test();
+	Module_Sys_test();
 	// === END TEST ===
 	subm(); TotalTime = performance::now(); if(logfile) fs::writeFile("tests.log", genStrResults());
 	

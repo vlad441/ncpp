@@ -99,35 +99,35 @@ jobs:
             cd tests/
             ./tests
             
-  coverage:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
+  # coverage:
+    # runs-on: ubuntu-latest
+    # timeout-minutes: 3
 
-    steps:
-      - name: Download and Checkout Code
-        uses: actions/checkout@v4
+    # steps:
+      # - name: Download and Checkout Code
+        # uses: actions/checkout@v4
         
-      - name: Install lcov
-        run: |
-          sudo apt update -q && sudo apt install lcov -y -q --no-install-recommends
+      # - name: Install lcov
+        # run: |
+          # sudo apt update -q && sudo apt install lcov -y -q --no-install-recommends
       
-      - name: Compiling & Execute Tests
-        run: |
-          cd tests/
-          chmod +x ./make_test.sh
-          bash ./make_test.sh COVERAGE
+      # - name: Compiling & Execute Tests
+        # run: |
+          # cd tests/
+          # chmod +x ./make_test.sh
+          # bash ./make_test.sh COVERAGE
           
-      - name: Generate Report
-        run: |
-          cd tests/
-          lcov --capture --directory . --output-file lcov.info --rc lcov_branch_coverage=1 --ignore-errors inconsistent
-          lcov --remove lcov.info '/usr/*' 'tests/*' --output-file lcov.info --ignore-errors inconsistent
+      # - name: Generate Report
+        # run: |
+          # cd tests/
+          # lcov --capture --directory . --output-file lcov.info --rc lcov_branch_coverage=1 --ignore-errors inconsistent
+          # lcov --remove lcov.info '/usr/*' 'tests/*' --output-file lcov.info --ignore-errors inconsistent
 
-      - name: Push to Coveralls
-        uses: coverallsapp/github-action@v2
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          file: tests/lcov.info
+      # - name: Push to Coveralls
+        # uses: coverallsapp/github-action@v2
+        # with:
+          # github-token: ${{ secrets.GITHUB_TOKEN }}
+          # file: tests/lcov.info
 
   winxp-runner:
     runs-on: ubuntu-latest

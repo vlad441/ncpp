@@ -9,9 +9,9 @@
 
 namespace ncpp { namespace GL {
 #ifdef NCPP_GL_FLOAT_COLORS // Содержит RGBA [R,G,B,A]
-    struct ColorT { float c[4]; }; const GLenum ColorGL_T = GL_FLOAT; const GLboolean Color_Norm = GL_FALSE; //const int ColorT_Elems = 4;
+    struct ColorT { float c[4]; };
 #else
-	struct ColorT { unsigned char c[4]; }; const GLenum ColorGL_T = GL_UNSIGNED_BYTE; const GLboolean ColorGL_Norm = GL_TRUE;
+	struct ColorT { unsigned char c[4]; };
 #endif
 	
 #include "../media/colors.h"
@@ -179,6 +179,8 @@ struct Matrix4 { float m[16]; // Матрица 4x4
 		Matrix4 r; r.m[0] = c;  r.m[2] = -s; r.m[8] = s;  r.m[10] = c; return *this *= r; }
 	Matrix4& rotateZ(float aZ){ float rad = aZ * M_PIf/180.0f; float c = cos(rad), s = sin(rad);
 		Matrix4 r; r.m[0] = c;  r.m[1] = s; r.m[4] = -s; r.m[5] = c; return *this *= r; }
+		
+	//void getAngle(float& aX, float& aY, float& aZ);
 		
 	Matrix4& scale(float x, float y, float z); // Масштабирование
 	Matrix4& orthonormalize(); //Нормализация матрицы при накоплении ошибок.
@@ -379,15 +381,18 @@ bool isPXInRect(float px, float py, float rx, float ry, float w=1, float h=1, bo
 { 	float left, top; if(center){ left = rx-w/2.0; top = ry-h/2.0; }else{ left=rx; top=ry; }
     double right = left+w; double bottom = top+h; return (px>=left && px<=right && py>=top && py<=bottom); }
 
-bool isPXInTriangle2(float px, float py, float ax, float ay, float bx, float by, float cx, float cy){
+bool isPXInTriangle2(float px, float py, float ax, float ay, float bx, float by, float cx, float cy, float& w1, float& w2, float& w3){
     float denominator = ((by-cy) * (ax-cx) + (cx-bx) * (ay-cy)); // Барицентрические координаты
     if(denominator == 0.0f) return false; // Вырожденный треугольник (все вершины на одной прямой)
 
-    float w1 = ((by-cy) * (px-cx) + (cx-bx) * (py-cy)) / denominator;
-    float w2 = ((cy-ay) * (px-cx) + (ax-cx) * (py-cy)) / denominator;
-    float w3 = 1.0f-w1-w2; return (w1 >= 0.0f) && (w2 >= 0.0f) && (w3 >= 0.0f); // Проверяем, находится ли точка внутри треугольника (включая границы)
+    w1 = ((by-cy) * (px-cx) + (cx-bx) * (py-cy)) / denominator;
+    w2 = ((cy-ay) * (px-cx) + (ax-cx) * (py-cy)) / denominator;
+    w3 = 1.0f-w1-w2; return (w1 >= 0.0f) && (w2 >= 0.0f) && (w3 >= 0.0f); // Проверяем, находится ли точка внутри треугольника (включая границы)
 }
-bool isPXInTriangle2(float px, float py, const Vector2& v1, const Vector2& v2, const Vector2& v3){ return isPXInTriangle2(px, py, v1.x, v1.y, v2.x, v2.y, v3.x, v3.y); }
+bool isPXInTriangle2(float px, float py, float ax, float ay, float bx, float by, float cx, float cy){ float w1=0, w2=0, w3=0; 
+	return isPXInTriangle2(px, py, ax, ay, bx, by, cx, cy, w1, w2, w3); }
+bool isPXInTriangle2(float px, float py, const Vector2& v1, const Vector2& v2, const Vector2& v3){ 
+	return isPXInTriangle2(px, py, v1.x, v1.y, v2.x, v2.y, v3.x, v3.y); }
 
 // ========= 3D Math funcs =========
 

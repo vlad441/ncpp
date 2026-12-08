@@ -61,6 +61,7 @@ namespace ncpp { namespace GUI { //typedef HWND WndID;
 		String getClass() const { char clName[32]; GetClassName(wndID, clName, 32); return clName; }
 		void getMousePos(int& x, int& y) const { POINT m; GetCursorPos(&m); ScreenToClient(wndID, &m); x=m.x; y=m.y; }
 		void setMousePos(int x, int y){ POINT m = { x, y }; ClientToScreen(wndID, &m); SetCursorPos(m.x, m.y); }
+		void hideCursor(bool hide=true){ ShowCursor(!hide ? TRUE : FALSE); }
 
 		void Update(){ UpdateWindow(wndID); }
 		bool destroy(){ if(wndID==NULL) return false; DestroyWindow(wndID); app->eventHandlers.erase(wndID); wndID = NULL; return true; }

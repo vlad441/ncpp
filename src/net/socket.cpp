@@ -216,6 +216,15 @@ namespace ncpp{
 			return true; }
 		inline bool setKeepAlive(bool en=true, int idle_time=720, int interval=5, int cnt=5){ return setKeepAlive(sockfd, en, idle_time, interval, cnt); }
 		
+		static void setReusePort(int sockfd1, bool en){ 
+		#if defined(_WIN32) && _WIN32_WINNT >= 0x0A00 // >= Win10+ (SO_REUSEADDR/SO_REUSEPORT)
+		    int opt = en?1:0; setsockopt(sockfd1, SOL_SOCKET, SO_REUSEADDR, (const char*)&opt, sizeof(opt));
+		#elif !defined(_WIN32) && defined(SO_REUSEPORT) // >= Linux 3.9
+			int opt = en?1:0; setsockopt(sockfd1, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(opt));
+		#endif
+		}
+		inline void setReusePort(bool en=true){ return setReusePort(sockfd, en); }
+		
 		String type(){ if(_type==TCP){ return "TCP"; }else if(_type==UDP){ return "UDP"; }else if(_type==UNIX){ return "UNIX"; }else{ return "(Unspec protocol)"; } }
         
         // lo-lvl address translation

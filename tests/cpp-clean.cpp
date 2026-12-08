@@ -12,38 +12,39 @@
 #endif
 	void print(const char *cstr){ print(cstr, strlen(cstr)); }
 
-void cpp_version(){ print("[");
-#if __cplusplus >= 202302L
-	print(">=C++23");
+//cpp_version
+#if __cplusplus >= 202603L 
+	#define NCPP_CPPVER ">=C++26"
+#elif __cplusplus >= 202302L
+	#define NCPP_CPPVER "C++23"
 #elif __cplusplus >= 202002L
-	print("C++20");
+	#define NCPP_CPPVER "C++20"
 #elif __cplusplus >= 201703L
-	print("C++17");
+	#define NCPP_CPPVER "C++17"
 #elif __cplusplus >= 201402L
-	print("C++14");
+	#define NCPP_CPPVER "C++14"
 #elif __cplusplus >= 201103L
-	print("C++11");
+	#define NCPP_CPPVER "C++11"
 #else
-	print("c++98");
+	#define NCPP_CPPVER "C++98"
 #endif
-	print("] UTF-8 кирилица にも含み\n");
-};
 
-void gcc_version(){ print("[Compiller] ");
+//gcc_version
 #if defined(__clang__)
-	print("Clang "); print(__VERSION__); print("\n"); //std::cout << "Clang " << __clang_major__ << "." << __clang_minor__ << "." <<  __clang_patchlevel__ << std::endl;
+	#define NCPP_GCCVER __VERSION__ //cons << "Clang " << __clang_major__ << "." << __clang_minor__ << "." <<  __clang_patchlevel__ << "\n";
 #elif defined(__GNUC__)
-	print("GCC "); print(__VERSION__); print("\n"); //std::cout << "GCC " << __GNUC__ << "." << __GNUC_MINOR__ << "." <<  __GNUC_PATCHLEVEL__ << std::endl;
+	#define NCPP_GCCVER "GCC " __VERSION__ //cons << "GCC " << __GNUC__ << "." << __GNUC_MINOR__ << "." <<  __GNUC_PATCHLEVEL__ << "\n";
 #elif defined(_MSC_VER)
-	print("MSVC? WTF?\n");
+	#define NCPP_GCCVER "MSVC? WTF?"
 #else
-	print("(Unknown)\n");
+	#define NCPP_GCCVER "(Unknown)"
 #endif
-};
+
+#define COMPILE_INFO "[" NCPP_CPPVER "] UTF-8 кирилица にも含み " "[Compiller] " NCPP_GCCVER "\n"
 
 class TestClass { int v1; };
 
-int main(){ print(NCPP_COMPILE_INFO); 
+int main(){ print(COMPILE_INFO);
 	print("print() cpp-clean test"); print("\n"); //printf("printf() cpp-clean test");
 	//std::cout << "std::cout" << std::endl;
 	TestClass t1; print("TestClass t1\n"); }

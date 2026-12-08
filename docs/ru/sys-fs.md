@@ -215,13 +215,16 @@ bool ConfigWrite(const CString& path, StringMap config, String delim="=");
 
 ## ncpp::fs::stat()
 ```cpp
-ULLMap stat(const CString& path);
+FileInfo stat(const CString& path);
+ULLMap statM(const CString& path);
+uint64_t getFileSz(const CString& path);
 ```
 Возвращает информацию о файле.
 
 ## ncpp::fs::isDir()
 ```cpp
 bool isDir(const CString& path);
+bool isDir(const FileInfo& info);
 bool isDir(const ULLMap& stat);
 ```
 Проверяет, является ли путь директорией.
@@ -241,6 +244,7 @@ bool copy(const CString& src, const CString& dst);
 ## ncpp::fs::rename()
 ```cpp
 bool rename(const CString& oldpath, const CString& newpath);
+bool mv(const CString& oldpath, const CString& newpath);
 ```
 Переименовывает или перемещает файл/директорию.
 

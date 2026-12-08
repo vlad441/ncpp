@@ -184,20 +184,34 @@ int _FromNativeKeyID(int kid){
 
 
 #ifndef NOUSE_GL
+#ifdef USE_EXPERIMENTAL
+#include "../experimental/gl/gl-math.cpp"
+#endif
 
-#if defined(USE_VULKAN) && defined(USE_EXPERIMENTAL) //Vulkan
+#if defined(USE_VULKAN) && defined(USE_EXPERIMENTAL) //--- Vulkan ---
+#define NCPP_GPU_API "Vulkan"
 #include "../experimental/gl/vk-loader.cpp"
 #include "../experimental/gl/vulkan.cpp"
-//#include "../experimental/gl/vk-render.cpp"
+#include "../experimental/gl/vk-render.cpp"
 
-#else //OpenGL	
+#elif defined(USE_CPU_RENDER) && defined(USE_EXPERIMENTAL) //--- CPU render ---
+#define NCPP_GPU_API "CPU"
+#include "../experimental/gl/cpu-render.cpp"
+
+#else //--- OpenGL ---
+#define NCPP_GPU_API "OpenGL"
 #include "ogl-loader.cpp"
 #include "opengl.cpp"
 
 #ifdef USE_EXPERIMENTAL
 #include "../experimental/gl/ogl-render.cpp"
+#endif 
+
+#endif //USE_VULKAN (End Render Select)
+
+#ifdef USE_EXPERIMENTAL
+#include "../experimental/gl/gl-engine.cpp"
 #endif
 
-#endif //USE_VULKAN
 #endif //NOUSE_GL
 

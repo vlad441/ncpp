@@ -1,5 +1,12 @@
 namespace ncpp { namespace GUI {
 	struct GLWindow : Window {
+		GLWindow() : Window(), glCTX(NULL){}
+		GLWindow(App* app1, const char* name = "", int x = DEF_HWND_X, int y = DEF_HWND_Y, unsigned int width = DEF_HWND_WIDTH, unsigned int height = DEF_HWND_HEIGHT) 
+			: Window(app1, name, x, y, width, height), glCTX(NULL){ createGLContext(); }
+		GLWindow(const char* name, int x = DEF_HWND_X, int y = DEF_HWND_Y, unsigned int width = DEF_HWND_WIDTH, unsigned int height = DEF_HWND_HEIGHT) 
+			: Window(name, x, y, width, height), glCTX(NULL){ createGLContext(); }
+
+		~GLWindow(){ destroyGLContext(); }
 #ifdef _WIN32
 		private: HDC hDC; HGLRC glCTX; char bmode; public:
 		void createGLContext(bool useDoubleBuff=true){ DWORD pfdFlags; if(useDoubleBuff){ pfdFlags=PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER; }
@@ -20,8 +27,6 @@ namespace ncpp { namespace GUI {
 		void resetContext(){ wglMakeCurrent(NULL, NULL); }
 				
 		void swapBuffers(){ SwapBuffers(hDC); }
-		
-		void hideCursor(bool hide=true){ ShowCursor(!hide ? TRUE : FALSE); }
 
 #elif USE_WAYLAND
 #else
@@ -46,24 +51,8 @@ namespace ncpp { namespace GUI {
 
         void swapBuffers(){ glXSwapBuffers(app->display, wndID); }
 		
-		void hideCursor(bool hide=true){ Display* dpy = app->display;
-			if(hide){ Cursor invisibleCursor; Pixmap bitmapNoData; XColor black;
-				static char noData[] = { 0,0,0,0,0,0,0,0 }; black.red = black.green = black.blue = 0;
-				bitmapNoData = XCreateBitmapFromData(dpy, wndID, noData, 8, 8);
-				invisibleCursor = XCreatePixmapCursor(dpy, bitmapNoData, bitmapNoData, &black, &black, 0, 0);
-				XDefineCursor(dpy, wndID, invisibleCursor); XFreePixmap(dpy, bitmapNoData); XFreeCursor(dpy, invisibleCursor);
-			}else{ XUndefineCursor(dpy, wndID); } XFlush(dpy); }
 #endif
 		float aspect;
-		GLWindow() : Window(), glCTX(NULL){}
-
-		GLWindow(App* app1, const char* name = "", int x = DEF_HWND_X, int y = DEF_HWND_Y, unsigned int width = DEF_HWND_WIDTH, unsigned int height = DEF_HWND_HEIGHT) 
-			: Window(app1, name, x, y, width, height), glCTX(NULL){ createGLContext(); }
-		
-		GLWindow(const char* name, int x = DEF_HWND_X, int y = DEF_HWND_Y, unsigned int width = DEF_HWND_WIDTH, unsigned int height = DEF_HWND_HEIGHT) 
-			: Window(name, x, y, width, height), glCTX(NULL){ createGLContext(); }
-
-		~GLWindow(){ destroyGLContext(); }
 		bool hasContext(){ return (glCTX)?true:false; }
 		void draw(){ if(bmode<=1){ glFlush(); }else{ swapBuffers(); } }
 		void recalcWndSize(){ int w=0, h=0; getSize(w,h); glViewport(0, 0, w, h); aspect=(float)w/h; }
@@ -116,12 +105,8 @@ namespace ncpp { namespace GUI {
 #define M_PI 3.14159265358979323846
 #endif
 
-namespace ncpp { void HexToRGBf(float rgb[3], unsigned int hex); 
+namespace ncpp {
 namespace GL { //ncpp::GL funcs	
-	const char* OGLVersion(){ return (const char*)glGetString(GL_VERSION); }
-	const char* GLVersion(){ return OGLVersion(); }
-	void OGLVersion(int oglv[2]){ oglv[0]=0; oglv[1]=0; glGetIntegerv(GL_MAJOR_VERSION, &oglv[0]); glGetIntegerv(GL_MINOR_VERSION, &oglv[1]); }
-	void clear(float redf, float greenf, float bluef, float alphaf=1){ glClearColor(redf, greenf, bluef, alphaf); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); }	
 	//=== Legacy OpenGL 1.1 API ===
 	/* void glArc(float x, float y, float radius, float startAngle=0, float endAngle=360, float lsize=1, bool fill=false, int segments=100){
 		if(segments < 1){ segments = 1; } startAngle*=M_PI / 180.0f; endAngle*=M_PI / 180.0f;

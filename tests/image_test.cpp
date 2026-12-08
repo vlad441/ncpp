@@ -1,6 +1,6 @@
 #define USE_EXPERIMENTAL
 #define NOUSE_AUDIO
-//#define NCPP_IMAGE_LNKLIBS
+//#define NCPP_LNKLIBS_LINKER
 #include "../src/ncpp.cpp"
 using namespace ncpp;
 Console cons;

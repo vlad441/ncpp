@@ -1,4 +1,4 @@
-namespace ncpp{ namespace crypto{ namespace AES{
+namespace ncpp{ namespace crypto{ namespace AES{ static const unsigned char BLOCKSZ=16;
 	const unsigned char sbox[256] = {
 		0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76, 
         0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0, 
@@ -97,19 +97,16 @@ namespace ncpp{ namespace crypto{ namespace AES{
         }
 	}
 	int calc_rounds(const Buffer& key){ int rounds=10; if(key.size()==16){ rounds=10; }else if(key.size() == 24){ rounds = 12; }
-		else if(key.size()==32){ rounds = 14; }else{ print("(!) AES: Invalid key size. Length: "+dtos((int)key.size()*8)+" bits"); return -1; }
-		return rounds; }
+		else if(key.size()==32){ rounds = 14; }else{ Except("AES: Invalid key size. Length: "+dtos((int)key.size()*8)+" bits"); return -1; } return rounds; }
 	
 	void addPKCS7Padding(Buffer& data, const char& blockSize=16){
 		int dataSize = data.size(); int paddingLength = blockSize - (dataSize % blockSize);
-		if(paddingLength == 0){ paddingLength = blockSize; }
-		char paddingValue = static_cast<char>(paddingLength);
-		for (int i = 0; i < paddingLength; ++i){ data.push_back(paddingValue); } }
+		if(paddingLength == 0){ paddingLength = blockSize; } char paddingValue = (char)paddingLength;
+		for(int i=0; i < paddingLength; ++i){ data.push(paddingValue); } }
 	void removePKCS7Padding(Buffer& data, const char& blockSize=16){ if (data.empty()){ return; }
-		char lastByte = data.back();
-		int paddingLength = static_cast<int>(lastByte);
-		if(paddingLength > blockSize || paddingLength == 0){ print("(!) AES: Invalid PKCS7 padding length. paddingLength: "+dtos(paddingLength)+"; blockSize: "+dtos(blockSize)); return; }
-		for(int i = 0; i < paddingLength; ++i){ data.pop_back(); } }
+		char lastByte = data.back(); int paddingLength = lastByte;
+		if(paddingLength > blockSize || paddingLength == 0){ Except("AES: Invalid PKCS7 padding length. paddingLength: "+dtos(paddingLength)+"; blockSize: "+dtos(blockSize)); return; }
+		data.resize(data.size()-paddingLength); }
 	
 	Buffer encryptBlock(const Array<Buffer>& roundKeys, Buffer block, const int& rounds=10){
         AddRoundKey(block, roundKeys[0]);
@@ -125,47 +122,47 @@ namespace ncpp{ namespace crypto{ namespace AES{
             AddRoundKey(block, roundKeys[round]); InvMixColumns(block); }
         InvShiftRows(block); InvSubBytes(block); AddRoundKey(block, roundKeys[0]); return block; }
 	
-	Buffer ECB_encrypt(const Buffer& key, Buffer value){ static const char blockSize=16; int rounds=calc_rounds(key); 
-		Array<Buffer> roundKeys; KeyExpansion(key, roundKeys, rounds); addPKCS7Padding(value, blockSize); 
+	Buffer encryptECB(const Buffer& key, Buffer value){ int rounds=calc_rounds(key); 
+		Array<Buffer> roundKeys; KeyExpansion(key, roundKeys, rounds); addPKCS7Padding(value, BLOCKSZ); 
 		Buffer encryptedData; size_t dataSize = value.size();
-		for (size_t i = 0; i < dataSize; i += blockSize){
-			Buffer block = value.slice(i, i+blockSize);
+		for (size_t i = 0; i < dataSize; i += BLOCKSZ){
+			Buffer block = value.slice(i, i+BLOCKSZ);
 			Buffer encryptedBlock = encryptBlock(roundKeys, block, rounds);
 			encryptedData.push(encryptedBlock.data(), encryptedBlock.size());
 		} return encryptedData; }
 	
-	Buffer ECB_decrypt(const Buffer& key, Buffer value){ static const char blockSize=16; int rounds=calc_rounds(key); 
+	Buffer decryptECB(const Buffer& key, Buffer value){ int rounds=calc_rounds(key); 
 		Array<Buffer> roundKeys; KeyExpansion(key, roundKeys, rounds);
 		Buffer decryptedData; size_t dataSize = value.size();
-		for (size_t i = 0; i < dataSize; i += blockSize){
-			Buffer block = value.slice(i, i+blockSize);
+		for (size_t i = 0; i < dataSize; i += BLOCKSZ){
+			Buffer block = value.slice(i, i+BLOCKSZ);
 			Buffer decryptedBlock = decryptBlock(roundKeys, block, rounds);
 			decryptedData.push(decryptedBlock.data(), decryptedBlock.size());
-		} removePKCS7Padding(decryptedData, blockSize); return decryptedData; }
+		} removePKCS7Padding(decryptedData, BLOCKSZ); return decryptedData; }
 		
 	void XOR(Buffer& buff1, const Buffer& buff2){ size_t minSize = min(buff1.size(), buff2.size()); 
 		for(size_t i = 0; i<minSize; ++i){ buff1[i] ^= buff2[i]; } }
 
-    Buffer CBC_encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16)){ static const char blockSize = 16; 
+    Buffer encryptCBC(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0)){ 
 		int rounds = calc_rounds(key); Array<Buffer> roundKeys; 
-		KeyExpansion(key, roundKeys, rounds); addPKCS7Padding(value, blockSize);
+		KeyExpansion(key, roundKeys, rounds); addPKCS7Padding(value, BLOCKSZ);
 
         Buffer encryptedData; size_t dataSize = value.size(); Buffer prevBlock = iv;
-        for (size_t i = 0; i < dataSize; i += blockSize){
-            Buffer block = value.slice(i, i + blockSize); XOR(block, prevBlock);
+        for (size_t i = 0; i < dataSize; i += BLOCKSZ){
+            Buffer block = value.slice(i, i + BLOCKSZ); XOR(block, prevBlock);
             Buffer encryptedBlock = encryptBlock(roundKeys, block, rounds);
             encryptedData.push(encryptedBlock.data(), encryptedBlock.size());
             prevBlock = encryptedBlock; } return encryptedData; }
 
-    Buffer CBC_decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16)){ static const char blockSize = 16; 
+    Buffer decryptCBC(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0)){ 
 		int rounds = calc_rounds(key); Array<Buffer> roundKeys; KeyExpansion(key, roundKeys, rounds);
 
         Buffer decryptedData; size_t dataSize = value.size(); Buffer prevBlock = iv;
-        for (size_t i = 0; i < dataSize; i += blockSize){
-            Buffer block = value.slice(i, i + blockSize);
+        for (size_t i = 0; i < dataSize; i += BLOCKSZ){
+            Buffer block = value.slice(i, i + BLOCKSZ);
             Buffer decryptedBlock = decryptBlock(roundKeys, block, rounds); XOR(decryptedBlock, prevBlock);
             decryptedData.push(decryptedBlock.data(), decryptedBlock.size());
-            prevBlock = block; } removePKCS7Padding(decryptedData, blockSize); return decryptedData; }
+            prevBlock = block; } removePKCS7Padding(decryptedData, BLOCKSZ); return decryptedData; }
 			
 	Buffer GCM_multiply(Buffer x, Buffer y){ Buffer z(16); Buffer v = y;
 		for (int i = 0; i < 128; ++i){
@@ -193,34 +190,115 @@ namespace ncpp{ namespace crypto{ namespace AES{
 		if (iv.size() == 12){ iv.resize(16); iv[12] = 0; iv[13] = 0; iv[14] = 0; iv[15] = 1; } 
 		else { Buffer h(16); iv = GCM_ghash(h, iv, Buffer()); } return iv; }
     
-	Buffer GCM_encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer aad=Buffer()){
-		static const char blockSize = 16; int rounds = calc_rounds(key); Array<Buffer> roundKeys; 
+	Buffer encryptGCM(const Buffer& key, Buffer value, Buffer iv=Buffer(12, 0), Buffer aad=Buffer()){
+		int rounds = calc_rounds(key); Array<Buffer> roundKeys; 
 		KeyExpansion(key, roundKeys, rounds); Buffer encryptedData; size_t dataSize = value.size(); iv = NormalizeIV(iv);
 		Buffer y0 = encryptBlock(roundKeys, iv, rounds);
-		for (size_t i = 0; i < dataSize; i += blockSize){ Buffer::increment(iv, 1);
-			Buffer block = value.slice(i, i + blockSize);
+		for (size_t i = 0; i < dataSize; i += BLOCKSZ){ Buffer::increment(iv, 1);
+			Buffer block = value.slice(i, i + BLOCKSZ);
 			XOR(block, encryptBlock(roundKeys, iv, rounds));
 			encryptedData.push(block.data(), block.size()); }
 		
-		Buffer h = encryptBlock(roundKeys, Buffer(blockSize), rounds);
+		Buffer h = encryptBlock(roundKeys, Buffer(BLOCKSZ), rounds);
 		Buffer tag = GCM_ghash(h, aad, encryptedData); XOR(tag, y0);
 		encryptedData.push(tag.data(), tag.size());
 		return encryptedData; }
 
-	Buffer GCM_decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer aad=Buffer()){
-		static const char blockSize = 16; int rounds = calc_rounds(key); 
-        Array<Buffer> roundKeys; KeyExpansion(key, roundKeys, rounds);
-		Buffer tag; tag.assign(value.end() - blockSize, value.end()); value.resize(value.size() - blockSize);
+	Buffer decryptGCM(const Buffer& key, Buffer value, Buffer iv=Buffer(12, 0), Buffer aad=Buffer()){
+		int rounds = calc_rounds(key); Array<Buffer> roundKeys; KeyExpansion(key, roundKeys, rounds);
+		Buffer tag; tag.assign(value.end() - BLOCKSZ, value.end()); value.resize(value.size() - BLOCKSZ);
 		Buffer decryptedData; size_t dataSize = value.size(); iv = NormalizeIV(iv);
 		Buffer y0 = encryptBlock(roundKeys, iv, rounds);
 
-		for (size_t i = 0; i < dataSize; i += blockSize){ Buffer::increment(iv, 1);
-			Buffer block = value.slice(i, i + blockSize);
+		for (size_t i = 0; i < dataSize; i += BLOCKSZ){ Buffer::increment(iv, 1);
+			Buffer block = value.slice(i, i + BLOCKSZ);
 			XOR(block, encryptBlock(roundKeys, iv, rounds));
 			decryptedData.push(block.data(), block.size()); }
 			
-		Buffer h = encryptBlock(roundKeys, Buffer(blockSize), rounds);
+		Buffer h = encryptBlock(roundKeys, Buffer(BLOCKSZ), rounds);
 		Buffer expectedTag = GCM_ghash(h, aad, value); XOR(expectedTag, y0);
-		if(tag != expectedTag){ print("(!) GCM_ghash: Authentication tag mismatch. Tag: "+tag.cout()+"; Expected: "+expectedTag.cout()); return Buffer(); }
+		if(tag != expectedTag){ Except("GCM_ghash: Authentication tag mismatch. Tag: "+tag.cout()+"; Expected: "+expectedTag.cout()); return Buffer(); }
 		return decryptedData; }
-}}}
+}
+	struct AES_CBC { int rounds; Array<Buffer> roundKeys; Buffer iv, iv0, tail; static const unsigned char blockSz=AES::BLOCKSZ; //lastDecBlock
+		AES_CBC() : rounds(-1){ iv0=Buffer(16, 0); reset(); }
+		AES_CBC(const Buffer& key, Buffer iv1=Buffer(16, 0)) : rounds(-1){ setIV(iv1); setKey(key); }
+		static Buffer encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0)){ return AES::encryptCBC(key, value, iv); }
+		static Buffer decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0)){ return AES::decryptCBC(key, value, iv); }
+		AES_CBC& reset(){ iv=iv0; tail.clear(); return *this; }
+		AES_CBC& setKey(const Buffer& key){ rounds = AES::calc_rounds(key); AES::KeyExpansion(key, roundKeys, rounds); return reset(); }
+		AES_CBC& setIV(const Buffer& iv1){ iv=iv0=iv1; return *this; }
+		
+		Buffer encryptChunk(const Buffer& input){ Buffer out; if(roundKeys.empty() || iv.size() != 16){ return out; }
+			Buffer work; if(!tail.empty()){ work.push(tail.data(), tail.size()); tail.clear(); }
+			if(!input.empty()){ work.push(input.data(), input.size()); }
+			
+			size_t fullBytes = (work.size() / blockSz) * blockSz;
+			for(size_t i = 0; i < fullBytes; i += blockSz){
+				Buffer block = work.slice(i, i + blockSz); AES::XOR(block, iv);
+				Buffer encBlock = AES::encryptBlock(roundKeys, block, rounds);
+				out.push(encBlock.data(), encBlock.size()); iv = encBlock; }
+
+			if(fullBytes < work.size()){ tail = work.slice(fullBytes, work.size()); } return out; }
+
+		Buffer encryptFinal(){ Buffer out; if(roundKeys.empty() || iv.size() != 16){ return out; } AES::addPKCS7Padding(tail, blockSz);
+			for(size_t i = 0; i < tail.size(); i += blockSz){
+				Buffer block = tail.slice(i, i + blockSz); AES::XOR(block, iv);
+				Buffer encBlock = AES::encryptBlock(roundKeys, block, rounds);
+				out.push(encBlock.data(), encBlock.size()); iv = encBlock; } reset(); return out; }
+		
+		// Buffer decryptChunk(const Buffer& input){ Buffer out; if(roundKeys.empty() || iv.size() != 16){ return out; }
+			// Buffer work; if(!tail.empty()){ work.push(tail.data(), tail.size()); tail.clear(); }
+			// if(!input.empty()){ work.push(input.data(), input.size()); }
+			// //if(work.size() >= blockSz){ lastDecBlock.write(work.data()+(work.size()-blockSz), blockSz); } //lastDecBlock.clear().push() -> lastDecBlock.write()
+
+			// size_t fullBytes = (work.size() / blockSz) * blockSz;
+			// for(size_t i = 0; i < fullBytes; i += blockSz){
+				// Buffer block = work.slice(i, i + blockSz); Buffer decBlock = AES::decryptBlock(roundKeys, block, rounds);
+				// AES::XOR(decBlock, iv); out.push(decBlock.data(), decBlock.size()); iv = block; }
+
+			// if(fullBytes < work.size()){ tail = work.slice(fullBytes, work.size()); } return out; }
+
+		// Buffer decryptFinal(){ Buffer out; if(roundKeys.empty() || iv.size() != 16){ return out; }
+			// if(!tail.empty()){ size_t fullBytes = (tail.size() / blockSz) * blockSz;
+				// for(size_t i = 0; i < fullBytes; i += blockSz){
+					// Buffer block = tail.slice(i, i + blockSz); Buffer decBlock = AES::decryptBlock(roundKeys, block, rounds);
+					// AES::XOR(decBlock, iv); out.push(decBlock.data(), decBlock.size()); iv = block; }
+				// if(fullBytes < tail.size()){ Except("AES_CBC: Incomplete final block. Remaining bytes: " + dtos(tail.size()-fullBytes)); } tail.clear(); }
+			// AES::removePKCS7Padding(out, blockSz); reset(); return out; }
+			
+		Buffer decryptChunk(const Buffer& input){ Buffer out; if(roundKeys.empty() || iv.size() != blockSz){ return out; } Buffer work;
+			if(!tail.empty()){ work.push(tail.data(), tail.size()); tail.clear(); }
+			if(!input.empty()){ work.push(input.data(), input.size()); }
+
+			size_t processable = 0; // Оставляем в tail как минимум 1 блок (blockSz), если есть хотя бы blockSz байт
+			if(work.size() > blockSz){ processable = ((work.size() - 1) / blockSz) * blockSz; }
+
+			for(size_t i = 0; i < processable; i += blockSz){
+				Buffer block; block.push(work.data()+i, blockSz); Buffer decBlock = AES::decryptBlock(roundKeys, block, rounds);
+				AES::XOR(decBlock, iv); out.push(decBlock.data(), decBlock.size()); iv = block; }
+
+			if(processable < work.size()){ tail.push(work.data() + processable, work.size() - processable); } return out;
+		}
+
+		Buffer decryptFinal(){ Buffer out; if(roundKeys.empty() || iv.size() != blockSz){ return out; }
+			if(tail.size() != blockSz){ Except("AES_CBC: Invalid final block size: " + dtos(tail.size())); reset(); return out; }
+			Buffer block; block.push(tail.data(), blockSz); out = AES::decryptBlock(roundKeys, block, rounds);
+			AES::XOR(out, iv); AES::removePKCS7Padding(out, blockSz); reset(); return out; }
+	};
+	
+	struct AES_GCM { int rounds; Array<Buffer> roundKeys; Buffer iv, iv0, tail;
+		AES_GCM() : rounds(-1){ iv0=Buffer(12, 0); reset(); }
+		AES_GCM(const Buffer& key, Buffer iv1=Buffer(12, 0)) : rounds(-1){ setIV(iv1); setKey(key); }
+		static Buffer encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12, 0), Buffer aad=Buffer()){ return AES::encryptGCM(key, value, iv, aad); }
+		static Buffer decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12, 0), Buffer aad=Buffer()){ return AES::decryptGCM(key, value, iv, aad); }
+		AES_GCM& reset(){ iv=iv0; tail.clear(); return *this; }
+		AES_GCM& setKey(const Buffer& key){ rounds = AES::calc_rounds(key); AES::KeyExpansion(key, roundKeys, rounds); return reset(); }
+		AES_GCM& setIV(const Buffer& iv1){ iv=iv0=iv1; return *this; }
+		
+		Buffer encryptChunk(const Buffer& input);
+		Buffer encryptFinal();
+		Buffer decryptChunk(const Buffer& input);
+		Buffer decryptFinal();
+	};
+}}

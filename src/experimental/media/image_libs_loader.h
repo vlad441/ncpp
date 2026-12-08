@@ -44,7 +44,7 @@ struct jpeg_compress_struct { jpeg_common_fields; struct jpeg_destination_mgr* d
 #undef PAD_SZ
 #undef jpeg_common_fields
 
-#ifdef NCPP_IMAGE_LNKLIBS
+#ifdef NCPP_LNKLIBS_LINKER
 #define C_FN_DECL(retT, name, ...) extern "C" retT name(__VA_ARGS__);
 //#define C_FN_DECL1(retT, name, a1) extern "C" retT name(a1);
 #else
@@ -53,7 +53,7 @@ struct jpeg_compress_struct { jpeg_common_fields; struct jpeg_destination_mgr* d
 #endif
 #undef C_FN_DECL
 
-#ifdef NCPP_IMAGE_LNKLIBS // Using linker -lpng + -ljpeg
+#ifdef NCPP_LNKLIBS_LINKER // Using linker -lpng + -ljpeg
 extern "C" {
     // --- Объявления libpng ---
     void* png_create_read_struct(const char* ver, void* error_ptr, void* error_fn, void* warn_fn);
@@ -247,4 +247,4 @@ bool ncpp::Image::_loadSOLibs(){ static bool loaded = false; if(loaded) return t
     }
 	loaded = (jpgLib!=nullptr&&pngLib!=nullptr); return loaded; }
 #undef IMG_DLOAD_FUNC
-#endif //NCPP_IMAGE_LNKLIBS
+#endif //NCPP_LNKLIBS_LINKER

@@ -4,7 +4,9 @@ set RM=del /f /q
 
 %RMDIR% src\experimental
 %RMDIR% src\stdcpp
+%RMDIR% tests\gui\vulkan
 %RMDIR% tests\gui
+%RMDIR% tests\ClearElfBin
 %RM% tests\alloctest.cpp
 %RM% tests\alloctest2.cpp
 %RM% tests\image_test.cpp

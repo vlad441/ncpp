@@ -8,6 +8,7 @@ COMPILER="GCC"
 CBIN="g++"
 case "$1" in
     "GCC") COMPILER="GCC"; CBIN="g++"; shift ;;
+	"GCC4") COMPILER="GCC"; CBIN="g++"; gccpath="$GCC4_PATH"; shift ;;
     "CLANG") COMPILER="CLANG"; CBIN="clang++"; gccpath="$clangpath"; shift ;;
 esac
 
@@ -20,22 +21,24 @@ case "$1" in
 esac
 
 ARCH_FLAG=""
-CROSS_PREFIX=""
+TARGET=""
 case "$1" in
     "x64") ARCH_FLAG="-m64"; shift ;;
     "x32") ARCH_FLAG="-m32"; shift ;;
-	"ARM64"|"ARM") CROSS_PREFIX="aarch64-linux-gnu-"; shift ;;
-	"ARM32") CROSS_PREFIX="arm-linux-gnueabihf-"; shift ;;
-    "RISCV64"|"RISCV") CROSS_PREFIX="riscv64-linux-gnu-"; shift ;;
-	"RISCV32") CROSS_PREFIX="riscv32-linux-gnu-"; shift ;;
-    "I386"|"I686") CROSS_PREFIX="i686-linux-gnu-"; shift ;;
+	"ARM64"|"ARM") TARGET="aarch64-linux-gnu"; shift ;;
+	"ARM32") TARGET="arm-linux-gnueabihf"; shift ;;
+    "RISCV64"|"RISCV") TARGET="riscv64-linux-gnu"; shift ;;
+	"RISCV32") TARGET="riscv32-linux-gnu"; shift ;;
+    "I386"|"I686") TARGET="i686-linux-gnu"; shift ;;
 esac
-CBIN="${CROSS_PREFIX}$CBIN"
+[[ -n "$TARGET" ]] && [[ "$COMPILER" == "GCC" ]] && CBIN="${TARGET}-$CBIN"
+[[ -n "$TARGET" ]] && [[ "$COMPILER" == "CLANG" ]] && ARCH_FLAG="-target $TARGET $ARCH_FLAG"
 
 WARN_FLAGS="-Wall -Wno-misleading-indentation"
+ADV_WARN_FLAGS=-Wall -Wno-misleading-indentation -Wextra
+
 FNO_FLAGS="-fno-exceptions -fno-rtti"
 FNO_FLAGS_WH="$FNO_FLAGS -fwhole-program"
-#[[ "$COMPILER" == "CLANG" ]] && FNO_FLAGS_WH="$FNO_FLAGS -flto=full -fvisibility=hidden"
 OPT_FLAGS="-O2 -std=$STDCXX $FNO_FLAGS_WH"
 
 GCC_LIBS="$ARCH_FLAG -static-libgcc -static-libstdc++"
@@ -46,28 +49,29 @@ D_LNK_FLAGS="-s $GCC_LIBS -lpthread"
 X11_LIBS="-lXtst -lX11"
 GL_LIBS="-lGL $X11_LIBS"
 AUDIO_LIBS="-l:libasound.so.2"
-#IMAGE_LIBS="-l:libpng16.so.16 -l:libjpeg.so.62"
 
 mode=""
-case "$1" in "LIB" | "LIB_DLL" | "LIB_SO" | "FAST" | "SAN" | "DBG" | "MUSL" | "SGUI" | "GUI" | "GL" | "DEF")
-	mode=$1; shift ;; # Смещаем аргументы на 1: $1 теперь второй аргумент
+case "$1" in "SGUI" | "GUI" | "GL" | "EXP" | "ALL" | "EXP_SAN" | "DEF")
+	mode=$1; shift ;;
 esac
-[ -z "$1" ] && fname=gui-testapp || fname=$1
-cppfile="$currpath/$fname.cpp"
-exefile="$currpath/$fname"
+[ -z "$1" ] && fname=tests || fname=$1
+cppfile="$currCD/$fname.cpp"
+exefile="$currCD/$fname"
 start_time=$(date +%s)
 
+#if [ -z "$gccpath" ]; then gccbin="${CROSS_PREFIX}g++"; else cd "$gccpath" && gccbin="./${CROSS_PREFIX}g++"; fi
 [ -n "$gccpath" ] && cd "$gccpath" && CBIN=./$CBIN
 
 case "$mode" in
-	"SAN") echo "Make GL using sanitizers..."; $CBIN -DUSE_GUI -DNOUSE_OBJECT -DNOUSE_CRYPTO -DNOUSE_NET $WARN_FLAGS -g -Og -std=c++98 -fno-exceptions -fno-rtti "$cppfile" -o "$exefile" -lGL -lXtst -lX11 -lpthread -fsanitize=address,undefined ;;
-	"DBG") echo "Make GL debug ver -g -Og..."; $CBIN $WARN_FLAGS -g -Og -std=$STDCXX -fno-exceptions -fno-rtti "$cppfile" -o "$exefile" -lpthread ;;
-	"SGUI") echo "Make for SGUI..."; $CBIN -DUSE_GUI -DNOUSE_GL -DNOUSE_OBJECT -DNOUSE_CRYPTO -DNOUSE_NET $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $LNK_X11_FLAGS ;;
-	"GUI") echo "Make for GUI..."; $CBIN -DUSE_GUI -DNOUSE_GL -DNOUSE_OBJECT -DNOUSE_CRYPTO -DNOUSE_NET $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $LNK_GCC_LIBS -lXtst -lX11 -lpthread ;;
-	"GL") echo "Make for GL v0..."; $CBIN -DUSE_GUI -DNOUSE_OBJECT -DNOUSE_CRYPTO -DNOUSE_NET $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $LNK_GCC_LIBS -lGL -lX11 -lpthread ;;
-	*) echo "Make for GL..."; $CBIN -DUSE_GUI -DNOUSE_OBJECT -DNOUSE_CRYPTO -DNOUSE_NET $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $LNK_GCC_LIBS -lGL -lXtst -lX11 -lpthread ;;
+	"EXP"|"ALL") echo "Make for Experimental..."; $CBIN -DUSE_GUI -DUSE_EXPERIMENTAL $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $GL_LIBS $AUDIO_LIBS $D_LNK_FLAGS ;;
+	"EXP_SAN") echo "Make using sanitizers (for Experimental)..."; $CBIN -DUSE_GUI -DUSE_EXPERIMENTAL $WARN_FLAGS -g -Og -std=$STDCXX $FNO_FLAGS_WH "$cppfile" -o "$exefile" $GL_LIBS $AUDIO_LIBS -lpthread -fsanitize=address,undefined ;;
+	*) echo "Make for GL..."; $CBIN -DUSE_GUI $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $GL_LIBS $D_LNK_FLAGS ;;
 esac
+RCODE=$?;
+#rm -f $fname.gcda $fname.gcno
 [ -n "$gccpath" ] && cd "$currCD"
 
-# === Time === 
+# === Time ===
 echo "Build time: $(($(date +%s) - start_time)) sec."
+[ "$RCODE" -eq 0 ] && echo "(#)[Compilation Success] Code: $RCODE" || { echo "(!)[Compilation Error] Code: $RCODE"; exit "$RCODE"; }
+#if [ "$RCODE" -eq 0 ]; then echo "(#)[Compilation Success] Code: $RCODE"; else echo "(!)[Compilation Error] Code: $RCODE"; exit "$RCODE"; fi

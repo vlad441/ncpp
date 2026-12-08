@@ -131,6 +131,8 @@ bool sysMprotect(void* ptr, size_t len, bool read, bool write, bool exec);
 #else
 #endif
 
+//String getClipboardText(); / Buffer getClipboard();
+
 long long GetTimestamp(char type='s'){ // type: s - secs, m - msecs, u - usecs
 #if defined(_WIN32) && _WIN32_WINNT >= 0x0602
 	FILETIME ft; GetSystemTimePreciseAsFileTime(&ft); return _FtToUnixTime(ft, type);

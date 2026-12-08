@@ -1,12 +1,12 @@
 [![doc-link](https://img.shields.io/badge/Введение%20main-gray)](introduction.md)
 
 - [ncpp::crypto::randomBytes()](#ncppcryptorandombytes)
-- [ncpp::crypto::AES::ECB_encrypt](#ncppcryptoaesecb_encrypt)
-- [ncpp::crypto::AES::ECB_decrypt](#ncppcryptoaesecb_decrypt)
-- [ncpp::crypto::AES::CBC_encrypt](#ncppcryptoaescbc_encrypt)
-- [ncpp::crypto::AES::CBC_decrypt](#ncppcryptoaescbc_decrypt)
-- [ncpp::crypto::AES::GCM_encrypt](#ncppcryptoaesgcm_encrypt)
-- [ncpp::crypto::AES::GCM_decrypt](#ncppcryptoaesgcm_decrypt)
+- [ncpp::crypto::AES::encryptECB](#ncppcryptoaesencryptecb)
+- [ncpp::crypto::AES::decryptECB](#ncppcryptoaesdecryptecb)
+- [ncpp::crypto::AES::encryptCBC](#ncppcryptoaesencryptcbc)
+- [ncpp::crypto::AES::decryptCBC](#ncppcryptoaesdecryptcbc)
+- [ncpp::crypto::AES::encryptGCM](#ncppcryptoaesencryptgcm)
+- [ncpp::crypto::AES::decryptGCM](#ncppcryptoaesdecryptgcm)
 - [ncpp::crypto::MD5](#ncppcryptomd5)
 	- [MD5::hash()](#md5hash)
 	- [MD5.reset()](#md5reset)
@@ -24,39 +24,39 @@ Buffer randomBytes(size_t length)
 ```
 Использует API операционной системы для обеспечения случайности которая может подходить для криптографических целей.
 	
-## ncpp::crypto::AES::ECB_encrypt
+## ncpp::crypto::AES::encryptECB
 ```cpp
-Buffer ECB_encrypt(const Buffer& key, Buffer value)
+Buffer encryptECB(const Buffer& key, Buffer value)
 ```
 Шифрует по алгоритму `AES-ECB`.
 
-## ncpp::crypto::AES::ECB_decrypt
+## ncpp::crypto::AES::decryptECB
 ```cpp
-Buffer ECB_decrypt(const Buffer& key, Buffer value)
+Buffer decryptECB(const Buffer& key, Buffer value)
 ```
 Расшифровывает по алгоритму `AES-ECB`.
 
-## ncpp::crypto::AES::CBC_encrypt
+## ncpp::crypto::AES::encryptCBC
 ```cpp
-Buffer CBC_encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16))
+Buffer encryptCBC(const Buffer& key, Buffer value, Buffer iv=Buffer(16))
 ```
 Шифрует по алгоритму `AES-CBC`.
 
-## ncpp::crypto::AES::CBC_decrypt
+## ncpp::crypto::AES::decryptCBC
 ```cpp
-Buffer CBC_decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16))
+Buffer decryptCBC(const Buffer& key, Buffer value, Buffer iv=Buffer(16))
 ```
 Расшифровывает по алгоритму `AES-CBC`.
 
-## ncpp::crypto::AES::GCM_encrypt
+## ncpp::crypto::AES::encryptGCM
 ```cpp
-Buffer GCM_encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer aad=Buffer())
+Buffer encryptGCM(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer aad=Buffer())
 ```
 Шифрует по алгоритму `AES-GCM`.
 
-## ncpp::crypto::AES::GCM_decrypt
+## ncpp::crypto::AES::decryptGCM
 ```cpp
-Buffer GCM_decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer aad=Buffer())
+Buffer decryptGCM(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer aad=Buffer())
 ```
 Расшифровывает по алгоритму `AES-GCM`.
 	

@@ -103,10 +103,9 @@ struct BaseString { enum Mode { HEAP, STACK, STACK_ONLY };
 	template <typename V>
 	Array<V> _splitTokens(int limit=-1, const char* chars = " \t\r\n\f\v") const { Array<V> result; size_t currPos=0, tokensCnt=0;
         while (currPos < _len){ size_t startToken = find_first_not_of(chars, currPos); if(startToken == NPOS){ break; }
+            if(limit!=-1 && tokensCnt >= (size_t)limit){ result.push(_slice<V>(startToken)); break; } // Если достигнут лимит токенов (и он задан), добавляем оставшуюся часть строки как последний токен
             size_t endToken = find_first_of(chars, startToken); if(endToken == NPOS){ result.push(_slice<V>(startToken)); break; }
-            result.push_back(_slice<V>(startToken, endToken)); tokensCnt++;
-            // Если достигнут лимит токенов (и он задан), добавляем оставшуюся часть строки как последний токен
-            if(limit!=-1 && tokensCnt >= (size_t)limit){ break; } currPos = endToken; } return result; }
+            result.push(_slice<V>(startToken, endToken)); tokensCnt++; currPos = endToken; } return result; }
 			
 	Array<String> splitTokens(int limit=-1, const char* chars = " \t\r\n\f\v") const { return _splitTokens<String>(limit, chars); }
 	

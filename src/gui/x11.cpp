@@ -100,6 +100,13 @@ namespace ncpp { namespace GUI { //typedef XID XWindowID;
 			Bool result = XQueryPointer(app->display, wndID, &root_return, &child_return, &root_x, &root_y, &win_x, &win_y, &mask_return);
 			if(result){ x = win_x; y = win_y; } }
 		void setMousePos(int x, int y){ if(wndID == 0) return; XWarpPointer(app->display, None, wndID, 0, 0, 0, 0, x, y); XFlush(app->display); }
+		void hideCursor(bool hide=true){ Display* dpy = app->display;
+			if(hide){ Cursor invisibleCursor; Pixmap bitmapNoData; XColor black;
+				static char noData[] = { 0,0,0,0,0,0,0,0 }; black.red = black.green = black.blue = 0;
+				bitmapNoData = XCreateBitmapFromData(dpy, wndID, noData, 8, 8);
+				invisibleCursor = XCreatePixmapCursor(dpy, bitmapNoData, bitmapNoData, &black, &black, 0, 0);
+				XDefineCursor(dpy, wndID, invisibleCursor); XFreePixmap(dpy, bitmapNoData); XFreeCursor(dpy, invisibleCursor);
+			}else{ XUndefineCursor(dpy, wndID); } XFlush(dpy); }
 		
 		void Update(){ if(wndID == 0) return; XClearWindow(app->display, wndID); XFlush(app->display); }
 		bool destroy(){ if(wndID == 0) return false; XDestroyWindow(app->display, wndID); wndID = 0; app->delWnd(this); return true; }

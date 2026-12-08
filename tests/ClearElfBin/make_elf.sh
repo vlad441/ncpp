@@ -1,0 +1,2 @@
+g++ -Os -nostdlib -fno-pie -Wl,--oformat=binary -Wl,-Map=map.txt -fno-exceptions -fno-rtti -fno-asynchronous-unwind-tables -T linker.ld -fno-stack-protector Main.cpp -O min_elf
+#nasm -f bin Elf.asm -o Out

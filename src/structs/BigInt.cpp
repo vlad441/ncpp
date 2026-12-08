@@ -1,3 +1,7 @@
+#if defined(__clang__) && (__clang_major__ < 9) && defined(__SIZEOF_INT128__) //lld-link: error: undefined symbol: __udivti3
+#undef __SIZEOF_INT128__
+#endif
+
 namespace ncpp{
 #ifdef __SIZEOF_INT128__
     typedef __int128 int128_t;

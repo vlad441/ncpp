@@ -2,6 +2,7 @@
 #define USE_EXPERIMENTAL
 #endif
 #define NCPP_GL_VERTEX_EXT
+//#define USE_CPU_RENDER
 //#include "src/experimental/gl/gl-engine.cpp"
 #include "../../src/ncpp.cpp"
 using namespace ncpp;
@@ -10,9 +11,9 @@ using namespace ncpp::GL;
 #include "../tests-header.h"
 #define TEST_LOAD_TEXTURES
 
-struct GLApp { GLApp(App* _app=NULL) : app(_app), camera(0, 5, 50.0){ FPS=0; FPSLim=60; ticks=25; fullscreen=false; }
+struct GLApp { GLApp() : camera(0, 5, 50.0){ FPS=0; FPSLim=60; ticks=20; fullscreen=false; }
 	int FPS, FPSLim; int ticks; bool fullscreen; enum ProjectionType { PERSPECTIVE, ORTHO };
-	App* app; GLWindow glwnd; Matrix4 projection; Camera camera;
+	GUI::App app; GLWindow glwnd; Matrix4 projection; Camera camera;
 	
 	void (*GPURender)();
 	void (*CPULogic)();
@@ -26,12 +27,13 @@ struct GLApp { GLApp(App* _app=NULL) : app(_app), camera(0, 5, 50.0){ FPS=0; FPS
 	void toogleFullscreen(){ fullscreen=!fullscreen; glwnd.setFullscreen(fullscreen); }
 	
 	void createWindow(const GLWindow& wnd){ glwnd.steal(wnd); }
+	void createWindow(const char* name, int x, int y, unsigned int width, unsigned int height){ glwnd.steal(GLWindow(&app, name, x, y, width, height)); }
 	void setHandler(GUI::HANDLE_FUNC handler){ glwnd.setHandler(handler); }
 	
 	void updateProjection(int w=0, int h=0){ if(w==0&&h==0){ glwnd.recalcWndSize(); } projection.perspective(camera.angleFog, glwnd.aspect); }
 	
-	bool init(){ glwnd.setContext(); bool loaded = GL::InitDefaultShaders(); if(!loaded) return false;
-		updateProjection(); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glEnable(GL_BLEND); return true; }
+	bool init(){ glwnd.setContext(); bool loaded = GL::InitDefaultShaders(); if(!loaded) return false; updateProjection();
+		Exts::setDepthTest(); Exts::setBlend(); return true; } //glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glEnable(GL_BLEND);
 		
 	int getFPSLimitMs(){ int sleepMs = 1000/FPSLim;
 		#ifdef _WIN32
@@ -39,14 +41,14 @@ struct GLApp { GLApp(App* _app=NULL) : app(_app), camera(0, 5, 50.0){ FPS=0; FPS
 		#endif
 		return sleepMs>=1?sleepMs:1; }
 	
-	void run(){ if(!app){ print("(!) GLApp -> App* app = NULL\n"); exit(1); }
-		if(!glwnd.hasContext()){ print("(!) GLApp -> GLWindow: glContext not created\n"); exit(1); }
-		if(!GPURender){ print("(!) GLApp -> GPURender: handler has not set\n"); exit(1); }
+	void run(){ //if(!app){ Except("GLApp -> App* app = NULL\n"); exit(1); }
+		if(!glwnd.hasContext()){ Except("GLApp -> GLWindow: glContext not set/created\n"); exit(1); }
+		if(!GPURender){ Except("GLApp -> GPURender: handler has not set\n"); exit(1); }
 		//if(!CPULogic){ print("(!) GLApp -> CPULogic: handler has not set\n"); exit(1); } //timeBeginPeriod(1);
 		performance::start(); double oldTime = performance::now(); double accumulator = 0.0;
 		
 		while(true){ double nowTime=performance::now(); accumulator+=nowTime-oldTime; oldTime=nowTime; int tickTime = 1000/ticks;
-			while(app->nextEvent()); //Обработать события окон
+			while(app.nextEvent()); //Обработать события окон
 			if(CPULogic){ while(accumulator>=tickTime){ CPULogic(); accumulator-=tickTime; } }
 			//double frameStart=performance::now();
 			GPURender(); glwnd.swapBuffers(); //double frameMs=performance::now()-frameStart;
@@ -56,7 +58,7 @@ struct GLApp { GLApp(App* _app=NULL) : app(_app), camera(0, 5, 50.0){ FPS=0; FPS
 	
 };
 
-App app; GLApp glApp(&app); GLWindow& glwnd = glApp.glwnd; GConsole gcons(&glwnd); Console cons; bool showInfo=true;
+GLApp glApp; GLWindow& glwnd = glApp.glwnd; GConsole gcons(&glwnd); Console cons; bool showInfo=true; //GUI::App& app = glApp.app;
 
 Model rect, arc, hexagon, cube, sphere, cylinder, cylinder1, cone, cone1, cola;
 Entity rectE, cubeE;
@@ -177,8 +179,10 @@ void InitVertices(){
 	hexagon.randVertexColors();
 	
 	float Xparad=25, Zparad=10; bool waveforms=false;
-	//if(!waveforms){ genSphere(sphere.v, 5, 0xFFCCCCFF, Xparad, 2.5f, Zparad, true); }
-	if(!waveforms){ genSphere(sphere.v, 5, 0x00CCCCFF, Xparad, 2.5f, Zparad, true); }
+	
+	if(!waveforms){ genSphere(sphere.v, 5, 0xFFCCCCFF, Xparad, 2.5f, Zparad, true); }
+	//if(!waveforms){ genSphere(sphere.v, 5, 0x00CCCCFF, Xparad, 2.5f, Zparad, true); }
+	
 	genSphere(sphere.l, 5, 0xFFFF0000, Xparad, 2.5f, Zparad, false); //border
 	Xparad+=10;
 	if(!waveforms){ genCylinder(cylinder.v, 5, 5, 0xFFCCCCFF, Xparad, 0, Zparad, true, false); }
@@ -228,16 +232,20 @@ void onConsoleCmd(const String& cmdtxt){ Array<String> cmd = cmdtxt.split(" ");
 	GConsole::defCmdHandle(cmdtxt, gcons); }
 
 int main(){ print(NCPP_COMPILE_INFO); print(os_version()); 
-	glApp.createWindow(GLWindow(&app, "OpenGL Perspective Test", 600, 100, 600, 600));
-	bool glInited=glApp.init(); cons << "glApp.init(): " << glInited << "\n"; if(!glInited){ exit(1); } 
+	print("GPU Render API: "); print(NCPP_GPU_API); print("\n"); //GL::initGL();
+	glApp.createWindow("OpenGL Perspective Test", 600, 100, 600, 600);
+	bool glInited=glApp.init(); cons << "glApp.init(): " << glInited << "\n"; if(!glInited){ exit(1); }
 	glApp.setHandler(glEvent); glApp.GPURender=GPURender; glApp.CPULogic=CPULogic;
-	InitVertices(); gcons.onCommand=onConsoleCmd;  setInterval(fpsCalc, 1000);
-	
+	InitVertices(); gcons.onCommand=onConsoleCmd; setInterval(fpsCalc, 1000);
+    	
 	// Info Logs
 	int width=0,height=0; glwnd.getSize(width,height); cons << "GLWindow size0: " << width << "; " << height << "\n";
-	cons << "[GL String]: " << GL::GLVersion() << "\n"; int oglv[2]; GL::OGLVersion(oglv);
-	cons << "[OpenGL Version]: " << oglv[0] << "." << oglv[1] << "\n";
+	cons << "[GL Version]: " << GL::GLVersion() << "\n";  
+	#if !defined(USE_VULKAN) && !defined(USE_CPU_RENDER) //--- OpenGL ---
+	int oglv[2]; GL::OGLVersion(oglv); cons << "[OpenGL Version]: " << oglv[0] << "." << oglv[1] << "\n";
+	#endif
+	cons << "[GPU]: " << getCurrentGPU() << "\n";
 	cons << "sizeof(Model): " << sizeof(Model) << "\n";
 	cons << "sizeof(Vertex): " << sizeof(Vertex) << "\n";
 	
-	glApp.run(); return 0; }
+	glApp.run(); Timers::clear(); return 0; } //clearInterval(int id);

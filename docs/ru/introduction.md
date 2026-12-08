@@ -42,17 +42,21 @@
 
 ### Компилятор
 
-#### Windows 
+#### Windows
 Для Windows вы можете использовать готовые сборки компиляторов [GCC](https://gcc.gnu.org/releases.html)/[Clang](https://releases.llvm.org/), например:
- * [MinGW-w64 project](https://www.mingw-w64.org/downloads)
- * * [niXman/mingw-builds-binaries](https://github.com/niXman/mingw-builds-binaries/releases)
- * * [sourceforge.net mingw-w64/files](https://sourceforge.net/projects/mingw-w64/files)
- * [TDM-GCC project](https://jmeubank.github.io/tdm-gcc/)
+ * [TDM-GCC project](https://jmeubank.github.io/tdm-gcc/) (Поддержка `multilib`: 32 bit + 64 bit сборка)
  * * [TDM-GCC 10.3.0 installer](https://sourceforge.net/projects/tdm-gcc/files/v10.3.0-tdm64-1/tdm64-gcc-10.3.0.exe)
  * * [TDM-GCC 4.9.2 installer](https://sourceforge.net/projects/tdm-gcc/files/TDM-GCC%20Installer/Previous/1.1309.0/tdm64-gcc-4.9.2-3.exe)
  * * [sourceforge.net tdm-gcc/files](https://sourceforge.net/projects/tdm-gcc/files)
+ * [MinGW-w64 project](https://www.mingw-w64.org/downloads) (`multilib` отключен: 32 bit и 64 bit поставляются отдельно)
+ * * [niXman/mingw-builds-binaries](https://github.com/niXman/mingw-builds-binaries/releases)
+ * * * [MinGW-w64 15.2.0](https://github.com/niXman/mingw-builds-binaries/releases/tag/15.2.0-rt_v13-rev1) / [MinGW-w64 11.2.0](https://github.com/niXman/mingw-builds-binaries/releases/tag/11.2.0-rt_v9-rev1)
+ * * [sourceforge.net mingw-w64/files](https://sourceforge.net/projects/mingw-w64/files)
+ * * * [i686 MinGW-w64 8.1.0](https://sourceforge.net/projects/mingw-w64/files/Toolchains%20targetting%20Win32/Personal%20Builds/mingw-builds/8.1.0/threads-posix/dwarf/) / [x86_64 MinGW-w64 8.1.0](https://sourceforge.net/projects/mingw-w64/files/Toolchains%20targetting%20Win64/Personal%20Builds/mingw-builds/8.1.0/threads-posix/seh/)
  * [Clang releases](https://releases.llvm.org/)
- * * [mstorsjo/llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases)
+ * * [mstorsjo/llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases) (Есть поддержка `multilib`)
+ * * * [Clang 21.1.8](https://github.com/mstorsjo/llvm-mingw/releases/tag/20251216) / [Clang 9.0.0](https://github.com/mstorsjo/llvm-mingw/releases/tag/20190920) / [Clang 8.0.0](https://github.com/mstorsjo/llvm-mingw/releases/tag/20181017)
+ * * [Clang 3.7.0](https://releases.llvm.org/download.html#3.7.0) ([x32](https://releases.llvm.org/3.7.0/LLVM-3.7.0-win32.exe)/[x64](https://releases.llvm.org/3.7.0/LLVM-3.7.0-win64.exe))
  * Dev-C++ IDE
  * * [Dev-Cpp 5.11 (TDM-GCC 4.9.2) installer](https://soft.mydiv.net/win/dlfile280771_c13ad-DEV-C.html/Dev-Cpp-5.11-TDM-GCC-4.9.2-Setup.exe)
  * * [Dev-C++ 4.9.9.2 (gcc 3.4.2) installer](https://sourceforge.net/projects/dev-cpp/files/Binaries/Dev-C++%204.9.9.2/) (только для очень старых систем)
@@ -85,7 +89,7 @@ alias apt-clean="pacman -Sc"
 ### Параметры сборки
 Скрипты `make.bat` и `make.sh` представляют собой идентичную функцию `Unity Build` сборки для систем `Windows`/`Linix` соответственно.
 
-Они имеют свои дополнительные _необязательные_ аргументы при сборке:
+Они имеют свои дополнительные _необязательные_ DSL аргументы при сборке:
 ```bash
 make.sh [Компилятор] [Версия C++] [Архитектура/Разрядность] [Режим сборки] [Имя точки входа (без расширения)]
 #Примеры
@@ -191,6 +195,19 @@ int main(int argc, char* argv[]){
 	print("Hashed Simple v1: "); print(crypto::SHA256("sha256").digest().toHex()); print("\n");
 	print("Hashed Simple v2: "); print(crypto::SHA256::hash("sha256").toHex()); print("\n");
 	print("Hashed Update:    "); print(crypto::SHA256().update("sha").update("256").digest().toHex()); print("\n"); }
+```
+
+**SHA256 checksum:**
+```cpp
+#include "src/ncpp.cpp"
+using namespace ncpp;
+void TIME_DIFF(const CString& descr, long long oldtime){ print(descr); print(dtos((GetTimestamp('u')-oldtime)/1000.0, 3)); print(" msec\n"); }
+
+int main(int argc, char* argv[]){ print("SHA256 checksum | powered by ncpp Project\n\n");
+	print("Input file path: "); String fname = readline(); print("\n -- File Size: "); print(dtos(fs::stat(fname).size, '\'')); print(" Bytes\n");
+	long long time = GetTimestamp('u'); print(" -- Checking hash...\n");
+	crypto::SHA256 sha256; Buffer hash = crypto::checksum(sha256, fname);
+	TIME_DIFF(" -- Hashing Time: ", time); print("Hash: "); print(hash.toHex()); print("\n"); }
 ```
 
 **Object (JSON):**

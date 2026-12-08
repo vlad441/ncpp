@@ -8,6 +8,7 @@ COMPILER="GCC"
 CBIN="g++"
 case "$1" in
     "GCC") COMPILER="GCC"; CBIN="g++"; shift ;;
+	"GCC4") COMPILER="GCC"; CBIN="g++"; gccpath="$GCC4_PATH"; shift ;;
     "CLANG") COMPILER="CLANG"; CBIN="clang++"; gccpath="$clangpath"; shift ;;
 esac
 
@@ -37,14 +38,16 @@ esac
 [[ -n "$TARGET" ]] && [[ "$COMPILER" == "CLANG" ]] && ARCH_FLAG="-target $TARGET $ARCH_FLAG"
 
 WARN_FLAGS="-Wall -Wno-misleading-indentation"
-#-Wall -Wextra -Wpedantic -Wparentheses -Wconversion -Wfloat-equal -Wuseless-cast -Wnon-virtual-dtor -Woverloaded-virtual -Wundef -Werror
+#ADV_WARN_FLAGS=-Wall -Wno-misleading-indentation -Wextra -Wparentheses -Wstrict-overflow=5 -Wcast-align -Wcast-qual -Wconversion -Wsign-conversion -Wfloat-equal -Wlogical-op -Wuseless-cast -Wnull-dereference -Warray-bounds=2 -Wnon-virtual-dtor -Woverloaded-virtual -Wundef -Weffc++
+ADV_WARN_FLAGS=-Wall -Wno-misleading-indentation -Wextra
+
 FNO_FLAGS="-fno-exceptions -fno-rtti"
 FNO_FLAGS_WH="$FNO_FLAGS -fwhole-program"
 #[[ "$COMPILER" == "CLANG" ]] && FNO_FLAGS_WH="$FNO_FLAGS -flto=full -fvisibility=hidden"
 OPT_FLAGS="-O2 -std=$STDCXX $FNO_FLAGS_WH"
 
 GCC_LIBS="$ARCH_FLAG -static-libgcc -static-libstdc++"
-DBG_LNK_FLAGS="$GCC_LIBS -Wl,--whole-archive -lpthread -Wl,--no-whole-archive"
+DBG_LNK_FLAGS="-I. -L. $GCC_LIBS -Wl,--whole-archive -lpthread -Wl,--no-whole-archive"
 LNK_FLAGS="-static -s $DBG_LNK_FLAGS"
 D_LNK_FLAGS="-s $GCC_LIBS -lpthread"
 
@@ -55,7 +58,7 @@ AUDIO_LIBS="-l:libasound.so.2"
 #S_DEFLIBS_D="-Wl,-Bstatic -lm -lc -Wl,-Bdynamic"
 
 mode=""
-case "$1" in "LIB" | "LIB_DLL" | "LIB_SO" | "FAST" | "SAN" | "SDBG" | "DBG" | "MUSL" | "SGUI" | "GUI" | "GL" | "EXP" | "ALL" | "EXP_SAN" | "NOCRT" | "DLNK" | "COVERAGE" | "DEF")
+case "$1" in "LIB" | "LIB_DLL" | "LIB_SO" | "FAST" | "SAN" | "SDBG" | "DBG" | "MUSL" | "SGUI" | "GUI" | "GL" | "EXP" | "ALL" | "EXP_DBG" | "EXP_SAN" | "NOCRT" | "DLNK" | "COVERAGE" | "SAFE" | "DEF")
 	mode=$1; shift ;;
 esac
 [ -z "$1" ] && fname=tests || fname=$1
@@ -65,7 +68,6 @@ start_time=$(date +%s)
 
 #if [ -z "$gccpath" ]; then gccbin="${CROSS_PREFIX}g++"; else cd "$gccpath" && gccbin="./${CROSS_PREFIX}g++"; fi
 [ -n "$gccpath" ] && cd "$gccpath" && CBIN=./$CBIN
-#CBIN="g++4.9"
 
 case "$mode" in
     "LIB") echo "Make via ncpp.a..."; $CBIN -D NCPP_LIB_USE $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" -L"$currCD/../lib" -lncpp $LNK_FLAGS ;;
@@ -78,14 +80,19 @@ case "$mode" in
 	"SGUI") echo "Make for SGUI..."; $CBIN -DUSE_GUI -DNOUSE_GL $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" -lXtst -lXext -lX11 -lxcb -lXau -lXdmcp $LNK_FLAGS ;;
 	"GL") echo "Make for GL..."; $CBIN -DUSE_GUI $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $GL_LIBS $D_LNK_FLAGS ;;
 	"EXP"|"ALL") echo "Make for Experimental..."; $CBIN -DUSE_GUI -DUSE_EXPERIMENTAL $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $GL_LIBS $AUDIO_LIBS $D_LNK_FLAGS ;;
+	"EXP_DBG") echo "Make debug -g -Og... (for Experimental)..."; $CBIN -DUSE_GUI -DUSE_EXPERIMENTAL $WARN_FLAGS -g -Og -std=$STDCXX $FNO_FLAGS_WH "$cppfile" -o "$exefile" $GL_LIBS $AUDIO_LIBS $DBG_LNK_FLAGS ;;
 	"EXP_SAN") echo "Make using sanitizers (for Experimental)..."; $CBIN -DUSE_GUI -DUSE_EXPERIMENTAL $WARN_FLAGS -g -Og -std=$STDCXX $FNO_FLAGS_WH "$cppfile" -o "$exefile" $GL_LIBS $AUDIO_LIBS -lpthread -fsanitize=address,undefined ;;
 	"NOCRT") echo "Make NOCRT..." && $CBIN -DNCPP_NOCRT $WARN_FLAGS -O2 -std=$STDCXX $FNO_FLAGS "$cppfile" -o "$exefile" $ARCH_FLAG -Wl,--entry=_start -s -static -nostdlib ;;
 	"DLNK") echo "Make DLNK (Dynamic Lnk)..."; $CBIN $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $D_LNK_FLAGS ;;
 	"COVERAGE") echo "Make for --coverage..." && $CBIN --coverage $WARN_FLAGS -g -Og -std=$STDCXX $FNO_FLAGS_WH "$cppfile" -o "$exefile" $LNK_FLAGS && ./$fname || gcov -n -m -f -b $fname.cpp > gcov-coverage.txt || node ../scripts/calc-coverage.js ;;
+	"SAFE") echo "Make (default, safe)..."; $CBIN $ADV_WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $LNK_FLAGS -fPIE -pie -fstack-protector-strong -fstack-clash-protection -fcf-protection=full -D_FORTIFY_SOURCE=3 ;;
 	*) echo "Make (default)..."; $CBIN $WARN_FLAGS $OPT_FLAGS "$cppfile" -o "$exefile" $LNK_FLAGS ;;
 esac
+RCODE=$?;
 #rm -f $fname.gcda $fname.gcno
 [ -n "$gccpath" ] && cd "$currCD"
 
 # === Time ===
 echo "Build time: $(($(date +%s) - start_time)) sec."
+[ "$RCODE" -eq 0 ] && echo "(#)[Compilation Success] Code: $RCODE" || { echo "(!)[Compilation Error] Code: $RCODE"; exit "$RCODE"; }
+#if [ "$RCODE" -eq 0 ]; then echo "(#)[Compilation Success] Code: $RCODE"; else echo "(!)[Compilation Error] Code: $RCODE"; exit "$RCODE"; fi

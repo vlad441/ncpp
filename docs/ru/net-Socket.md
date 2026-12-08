@@ -16,6 +16,7 @@
 	- [Socket.recvTimeout()](#socketrecvtimeout)
 	- [Socket.setNonBlocking()](#socketsetnonblocking)
 	- [Socket.setKeepAlive()](#socketsetkeepalive)
+	- [Socket.setReusePort()](#socketsetreuseport)
 	- [Socket.type()](#sockettype)
 - [ncpp::TCPSocket](#ncpptcpsocket)
 	- [TCPSocket.send()](#tcpsocketsend)
@@ -142,6 +143,16 @@ static bool setKeepAlive(int sockfd1, bool en, int idle_time=720, int interval=5
 inline bool setKeepAlive(bool en=true, int idle_time=720, int interval=5, int cnt=5);
 ```
 Включает и настраивает механизм TCP Keep-Alive.
+
+### Socket.setReusePort()
+```cpp
+static void setReusePort(int sockfd1, bool en);
+inline void setReusePort(bool en=true);
+```
+Включает возможность ОС привязать один порт нескольким потокам. В этом случае ОС будет распараллеливать новые подключения по потокам.
+Поддержка ОС:
+ - Windows 10+
+ - Linux >= 3.9
 
 ### Socket.type()
 ```cpp

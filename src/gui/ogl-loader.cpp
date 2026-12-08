@@ -1,4 +1,8 @@
+// #ifdef NCPP_LNKLIBS_LINKER // vs NCPP_LNKLIBS_STATIC / NCPP_LNKLIBS_DYNLOAD / NCPP_LNKLIBS_RUNTIME
 #include <GL/gl.h> //OpenGL v1.1
+// #else //NCPP_LNKLIBS_RUNTIME // Manual Load OpenGL 1.1 lib
+// #endif
+
 #ifdef _WIN32
 //Универсальный указатель GLGetProcAddress -> GLGetProcAddress/glXGetProcAddress
 void* (APIENTRY *GLGetProcAddress)(const char* name) = (void* (APIENTRY *)(const char*))wglGetProcAddress;

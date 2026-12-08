@@ -6,12 +6,12 @@ namespace ncpp{ namespace crypto{
 	#ifdef _WIN32
 		static HCRYPTPROV hProvider = 0; 
 		if(hProvider == 0){ if(!CryptAcquireContext(&hProvider, NULL, NULL, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT | CRYPT_SILENT)){ 
-				print("(!) CryptAcquireContext failed"); return Buffer(); } }
+				Except("CryptAcquireContext failed"); return Buffer(); } }
 		if(!CryptGenRandom(hProvider, length, &bytes[0])){ CryptReleaseContext(hProvider, 0); hProvider=0;
-			print("(!) CryptGenRandom failed: "+dtos(GetLastError())); return Buffer(); }
+			Except("CryptGenRandom failed: "+dtos(GetLastError())); return Buffer(); }
 	#else
-		FStream urand("/dev/urandom", FStream::IO_READ); if(!urand.isOpen()){ print("(!) Failed to open /dev/urandom"); return Buffer(); }
-		if(urand.read((char*)&bytes[0], length)<=0){ print("(!) Failed to read from /dev/urandom"); return Buffer(); }
+		FStream urand("/dev/urandom", FStream::IO_READ); if(!urand.isOpen()){ Except("Failed to open /dev/urandom"); return Buffer(); }
+		if(urand.read((char*)&bytes[0], length)<=0){ Except("Failed to read from /dev/urandom"); return Buffer(); }
 	#endif
 		return bytes; }
 
@@ -41,12 +41,25 @@ BigInt BigInt::safeRandom(size_t bits){ return BigInt::fromBuffLE(crypto::random
 //DSA: ECDSA, RSA-PSS (for RSA certs)
 //Twofish? Serpent? Kuznechik?
 
-
 namespace ncpp{ namespace crypto{
+#define _DEFBUFF 65536
 	template <typename T>
 	Buffer checksum(T& algo, const String& path){ algo.reset(); FStream f(path, FStream::IO_READ);
-		if(!f.isOpen()){ print("(!) crypto::checksum: open file err: "); print(path); print("\n"); return Buffer(); }
-		Buffer buff(65536); while(f.read(&buff)>0){ algo.update(buff); } f.close(); return algo.digest(); }
+		if(!f.isOpen()){ Except("crypto::checksum: open file err: "); print(path); print("\n"); return Buffer(); }
+		Buffer buff(_DEFBUFF); while(f.read(&buff)>0){ algo.update(buff); } f.close(); return algo.digest(); }
+	//AES_CBC
+	template <typename T>
+	bool encryptFile(T& algo, const String& path, const String& npath){ algo.reset();
+		FStream f(path, FStream::IO_READ); if(!f.isOpen()){ Except("crypto::encryptFile: open file err: "); print(path); print("\n"); return false; }
+		FStream f2(npath, FStream::IO_WRITE); if(!f.isOpen()){ Except("crypto::encryptFile: open file (IO_WRITE) err: "); print(npath); print("\n"); return false; }
+		Buffer buff(_DEFBUFF); while(f.read(&buff)>0){ f2.write(algo.encryptChunk(buff)); } f2.write(algo.encryptFinal()); f.close(); f2.close(); return true; }
+		
+	template <typename T>
+	bool decryptFile(T& algo, const String& path, const String& npath){ algo.reset();
+		FStream f(path, FStream::IO_READ); if(!f.isOpen()){ Except("crypto::encryptFile: open file err: "); print(path); print("\n"); return false; }
+		FStream f2(npath, FStream::IO_WRITE); if(!f.isOpen()){ Except("crypto::encryptFile: open file (IO_WRITE) err: "); print(npath); print("\n"); return false; }
+		Buffer buff(_DEFBUFF); while(f.read(&buff)>0){ f2.write(algo.decryptChunk(buff)); } f2.write(algo.decryptFinal()); f.close(); f2.close(); return true; }
+#undef _DEFBUFF
 			
 	template <typename T>
 	struct Hash { T algo; 

@@ -27,20 +27,25 @@ void hash_test(){
 }
 
 void aes_test(){ Buffer key128(16, 4), key256(32, 4), iv(16, 0), ivGCM(12, 0), msg("Hello, ncpp. AES test."), encrypted, decrypted;
-	NextTest("crypto::AES::ECB_encrypt()"); 
-	encrypted=AES::ECB_encrypt(key128, msg); TEST_EQ(encrypted, Buffer::fromHex("665008970b9e66586afc8daf8675595e068cf68833bad7faa1eee0164936eab9"));
-	encrypted=AES::ECB_encrypt(key256, msg); TEST_EQ(encrypted, Buffer::fromHex("f179e114a4c0e16827ff5c0e02ad3cb24355fbcad5304055112e091761a06237"));
-    NextTest("crypto::AES::ECB_decrypt()"); decrypted=AES::ECB_decrypt(key256, encrypted); TEST_EQ(msg, decrypted);
+	NextTest("crypto::AES::encryptECB()"); 
+	encrypted=AES::encryptECB(key128, msg); TEST_EQ(encrypted, Buffer::fromHex("665008970b9e66586afc8daf8675595e068cf68833bad7faa1eee0164936eab9"));
+	encrypted=AES::encryptECB(key256, msg); TEST_EQ(encrypted, Buffer::fromHex("f179e114a4c0e16827ff5c0e02ad3cb24355fbcad5304055112e091761a06237"));
+    NextTest("crypto::AES::decryptECB()"); decrypted=AES::decryptECB(key256, encrypted); TEST_EQ(msg, decrypted);
 	
-	NextTest("crypto::AES::CBC_encrypt()"); 
-	encrypted=AES::CBC_encrypt(key128, msg, iv); TEST_EQ(encrypted, Buffer::fromHex("665008970b9e66586afc8daf8675595e2b02172318137b3ff888c63a6ea9f5a0"));
-	encrypted=AES::CBC_encrypt(key256, msg, iv); TEST_EQ(encrypted, Buffer::fromHex("f179e114a4c0e16827ff5c0e02ad3cb24d24fa9ffb39111202a0e70182d5ffa4"));
-	NextTest("crypto::AES::CBC_decrypt()"); decrypted=AES::CBC_decrypt(key256, encrypted, iv); TEST_EQ(msg, decrypted);
+	NextTest("crypto::AES::encryptCBC()"); 
+	encrypted=AES::encryptCBC(key128, msg, iv); TEST_EQ(encrypted, Buffer::fromHex("665008970b9e66586afc8daf8675595e2b02172318137b3ff888c63a6ea9f5a0"));
+	encrypted=AES::encryptCBC(key256, msg, iv); TEST_EQ(encrypted, Buffer::fromHex("f179e114a4c0e16827ff5c0e02ad3cb24d24fa9ffb39111202a0e70182d5ffa4"));
+	NextTest("crypto::AES::decryptCBC()"); decrypted=AES::decryptCBC(key256, encrypted, iv); TEST_EQ(msg, decrypted);
 	
-	// NextTest("crypto::AES::GCM_encrypt()");
-	// encrypted=AES::GCM_encrypt(key128, msg, ivGCM); TEST_EQ(encrypted, Buffer::fromHex("c698c2f2ec0f2b18a24d42fd8f98294b091642d77910"));
-	// encrypted=AES::GCM_encrypt(key256, msg, ivGCM); TEST_EQ(encrypted, Buffer::fromHex("3879401be7ca600db9b826c083dcb4bb7984f6647c40"));
-	// NextTest("crypto::AES::GCM_decrypt()"); decrypted=AES::GCM_decrypt(key256, encrypted, ivGCM); TEST_EQ(msg, decrypted); //Expected tag: <Buffer 5c 56 9a 78 74 a3 ce 9d b5 ac 8e 47 66 33 ac 3d>
+	// NextTest("crypto::AES::encryptGCM()");
+	// encrypted=AES::encryptGCM(key128, msg, ivGCM); TEST_EQ(encrypted, Buffer::fromHex("c698c2f2ec0f2b18a24d42fd8f98294b091642d77910"));
+	// encrypted=AES::encryptGCM(key256, msg, ivGCM); TEST_EQ(encrypted, Buffer::fromHex("3879401be7ca600db9b826c083dcb4bb7984f6647c40"));
+	// NextTest("crypto::AES::decryptGCM()"); decrypted=AES::decryptGCM(key256, encrypted, ivGCM); TEST_EQ(msg, decrypted); //Expected tag: <Buffer 5c 56 9a 78 74 a3 ce 9d b5 ac 8e 47 66 33 ac 3d>
+	
+	NextTest("crypto::AES_CBC.encryptChunk()"); AES_CBC aescbc(key256); encrypted=""; decrypted="";
+	encrypted+=aescbc.encryptChunk("He"); encrypted+=aescbc.encryptChunk("llo"); encrypted+=aescbc.encryptChunk(", ncpp. AES test."); encrypted+=aescbc.encryptFinal();
+	TEST_EQ(encrypted, Buffer::fromHex("f179e114a4c0e16827ff5c0e02ad3cb24d24fa9ffb39111202a0e70182d5ffa4"));
+	NextTest("crypto::AES_CBC.decryptChunk()"); decrypted+=aescbc.decryptChunk(encrypted); decrypted+=aescbc.decryptFinal(); TEST_EQ(msg, decrypted);
 }
 
 void rsa_test(){ long long rsa_time=0; RSA::KeyPair rsakeys;

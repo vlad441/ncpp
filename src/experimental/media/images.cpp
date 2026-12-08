@@ -22,14 +22,19 @@ struct PixelT { unsigned char r,g,b,a; }; //[R, G, B, A]
 
 struct Image { int w, h; Array<PixelT> px; //char bits=32;
 	Image(int w1=0, int h1=0){ resize(w1, h1); }
+	Image(void* raw, int w1, int h1){ fromRaw(raw, w1, h1); }
+	Image& loadRaw(void* raw, int w1, int h1){ resize(w1, h1); memcpy(px.data(), raw, px.size()*sizeof(PixelT)); return *this; }
 	Image& resize(int w1, int h1){ w=w1; h=h1; px.resize(w*h); return *this; }
 	size_t pixels(){ return px.size(); }
 	size_t size(){ return px.size()*sizeof(PixelT); }
 	Image& setColor(size_t pos, unsigned int hex=0xFFFFFFFF){ HexToRGBA(&px[pos].r, hex); return *this; }
 	unsigned int getColor(size_t pos){ return RGBAToHex(&px[pos].r); }
 	Image& fill(unsigned int hex=0xFFFFFFFF){ for(size_t i=0;i<px.size();i++) setColor(i, hex); return *this; }
+	Image& clear(){ px.clear(); w=h=0; return *this; }
+	Image& free(){ clear(); px.shrink(); return *this; }
 	
 	static Image from(const Buffer& fimg);
+	static Image fromRaw(void* raw, int w1, int h1){ Image img; img.resize(w1, h1); memcpy(img.px.data(), raw, img.px.size()*sizeof(PixelT)); return img; }
 	static Image fromFile(const CString& path){ return from(fs::readFile(path)); }
 	static Image fromBMP(const Buffer& bmp);
 	static Image fromPNG(const Buffer& png);
@@ -40,6 +45,8 @@ struct Image { int w, h; Array<PixelT> px; //char bits=32;
 	bool saveBMP(const CString& path) const { return fs::writeFile(path, toBMP()); }
 	bool savePNG(const CString& path) const { return fs::writeFile(path, toPNG()); }
 	bool saveJPG(const CString& path, int quality=90) const { return fs::writeFile(path, toJPG(quality)); }
+	
+	void randPixels(){ for(size_t i=0;i<px.size();i++) setColor(i, 0xFF000000+randInt(0, 0xFFFFFF)); }
 	
 	//https://habr.com/ru/articles/243285/
 	Image scale(int tW, int tH){ Image img(tW, tH); //"Ближайший сосед". Возможные: Бикубическая интерполяция, Билинейная интерполяция 

@@ -115,8 +115,10 @@ template<typename T> lock_guard(T& mtx); //Mutex& mtx
 Thread();
 template<typename T>
 Thread(void(*func)(T*), void* arg=NULL);
+Thread(void(*func)(size_t), size_t arg=0);
 Thread(void(*func)());
 ```
+> Примечание: Самая совместимая сигнатура функции для создания потока: `void*(*)(void*)` - остальные сигнатуры могут быть `UB` согласно букве стандарта.
 
 ### Thread.joinable()
 ```cpp
@@ -126,13 +128,13 @@ bool joinable() const;
 
 ### Thread.join()
 ```cpp
-void join();
+Thread& join();
 ```
 Блокирует текущий поток до завершения выполнения потока, представленного объектом.
 
 ### Thread.detach()
 ```cpp
-void detach();
+Thread& detach();
 ```
 Разрывает связь между объектом и потоком. Поток продолжает выполнение в фоновом режиме.
 

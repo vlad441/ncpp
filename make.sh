@@ -50,7 +50,7 @@ AUDIO_LIBS="-l:libasound.so.2"
 #IMAGE_LIBS="-l:libpng16.so.16 -l:libjpeg.so.62"
 
 mode=""
-case "$1" in "LIB" | "LIB_DLL" | "LIB_SO" | "FAST" | "SAN" | "SDBG" | "DBG" | "MUSL" | "SGUI" | "GUI" | "GL" | "EXP" | "ALL" | "EXP_SAN" | "NOCRT" | "DLNK" | "DEF")
+case "$1" in "LIB" | "LIB_DLL" | "LIB_SO" | "FAST" | "SAN" | "SDBG" | "DBG" | "MUSL" | "SGUI" | "GUI" | "GL" | "EXP" | "ALL" | "EXP_SAN" | "NOCRT" | "DLNK" | "COVERAGE" | "DEF")
 	mode=$1; shift ;;
 esac
 [ -z "$1" ] && fname=example || fname=$1

@@ -1,12 +1,24 @@
-//https://github.com/KhronosGroup/Vulkan-Headers/blob/main/include/vulkan/vk_platform.h
-//https://github.com/KhronosGroup/Vulkan-Headers/blob/main/include/vulkan/vulkan_core.h
-//https://github.com/KhronosGroup/Vulkan-Headers/blob/main/include/vulkan/vulkan.h
+//https://github.com/KhronosGroup/Vulkan-Headers/releases/tag/v1.1.130:
+//-- https://github.com/KhronosGroup/Vulkan-Headers/blob/main/include/vulkan/vk_platform.h
+//-- https://github.com/KhronosGroup/Vulkan-Headers/blob/main/include/vulkan/vulkan_core.h
+//-- https://github.com/KhronosGroup/Vulkan-Headers/blob/main/include/vulkan/vulkan.h
 //https://github.com/KhronosGroup/glslang
-#ifndef VULKAN_LOADER_H
-#define VULKAN_LOADER_H
-#include "vulkan/vulkan.h"
+
+#ifdef _WIN32
+	#define VK_USE_PLATFORM_WIN32_KHR
+#elif USE_WAYLAND
+	#define VK_USE_PLATFORM_WAYLAND_KHR
+#else
+    #define VK_USE_PLATFORM_XLIB_KHR //X11
 #endif
 
+#ifndef NCPP_LNKLIBS_LINKER // vs NCPP_LNKLIBS_STATIC / NCPP_LNKLIBS_DYNLOAD / NCPP_LNKLIBS_RUNTIME
+#define VK_NO_PROTOTYPES
+#endif
+
+#include <vulkan/vulkan.h>
+
+#ifndef NCPP_LNKLIBS_LINKER
 //============================= Глобальные указатели на функции Vulkan =============================
 PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = NULL;
 
@@ -83,10 +95,18 @@ PFN_vkAllocateMemory vkAllocateMemory = NULL;
 PFN_vkFreeMemory vkFreeMemory = NULL;
 PFN_vkBindBufferMemory vkBindBufferMemory = NULL;
 PFN_vkCmdBindVertexBuffers vkCmdBindVertexBuffers = NULL;
+#endif //NCPP_LNKLIBS_LINKER
 
-namespace ncpp { namespace GL { void* h_vulkanLib = NULL;
+namespace ncpp { namespace GL {
+#ifdef _WIN32
+    HMODULE h_vulkanLib = NULL;
+#else
+    void* h_vulkanLib = NULL;
+#endif
 
-bool loadVKLib(){
+void freeVKLib(){ if(h_vulkanLib){ DLIB_FREE(h_vulkanLib); h_vulkanLib=NULL; } }
+
+bool loadVKLib(){ static bool loaded = false; if(loaded) return true;
 #ifdef _WIN32
     h_vulkanLib = DLIB_LOAD("vulkan-1.dll");
 #else
@@ -97,10 +117,8 @@ bool loadVKLib(){
 	// Единственная гарантированная экспортируемая функция из динамической библиотеки
     vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)DGET_ADDR(h_vulkanLib, "vkGetInstanceProcAddr"); 
     if(!vkGetInstanceProcAddr){ Except("Vulkan: Load function vkGetInstanceProcAddr() failed.\n"); freeVKLib(); return false; }
-    return true; //loadVKCore()
+    loaded = true; return true; //loadVKCore()
 }
-    
-void freeVKLib(){ if(h_vulkanLib){ DLIB_FREE(h_vulkanLib); h_vulkanLib=NULL; } }
 
 #define VK_LOAD_INSTANCE_FUNC(instance, name) \
     name = (PFN_##name)vkGetInstanceProcAddr(instance, #name); \
@@ -110,13 +128,13 @@ void freeVKLib(){ if(h_vulkanLib){ DLIB_FREE(h_vulkanLib); h_vulkanLib=NULL; } }
     name = (PFN_##name)vkGetDeviceProcAddr(device, #name); \
     if(!name) { Except("Vulkan: Failed to load device function: " #name "\n"); return false; }
 
-// 1. Загрузка глобальных функций (до создания инстанса)
+// ============ Загрузка глобальных функций (до создания инстанса) ============
 bool loadVKCore(){ if(!loadVKLib()) return false;
     VK_LOAD_INSTANCE_FUNC(NULL, vkCreateInstance);
     VK_LOAD_INSTANCE_FUNC(NULL, vkEnumerateInstanceExtensionProperties);
     VK_LOAD_INSTANCE_FUNC(NULL, vkEnumerateInstanceLayerProperties); return true; }
 
-// 2. Загрузка функций инстанса (вызывается СРАЗУ ПОСЛЕ создания VkInstance)
+// ============ Загрузка функций инстанса (вызывается СРАЗУ ПОСЛЕ создания VkInstance) ============
 bool loadVKFnInstance(VkInstance instance){ if(!instance) return false;
     
     VK_LOAD_INSTANCE_FUNC(instance, vkDestroyInstance);
@@ -143,7 +161,7 @@ bool loadVKFnInstance(VkInstance instance){ if(!instance) return false;
 #endif
     return true; }
 
-// 3. Загрузка функций логического устройства (вызывается после создания VkDevice)
+// ============ Загрузка функций логического устройства (вызывается после создания VkDevice) ============
 bool loadVKFnDevice(VkDevice device){ if(!device) return false;
 
     VK_LOAD_DEVICE_FUNC(device, vkGetDeviceQueue);
@@ -205,10 +223,10 @@ bool loadVKFnDevice(VkDevice device){ if(!device) return false;
 #undef VK_LOAD_INSTANCE_FUNC
 #undef VK_LOAD_DEVICE_FUNC
 //========================================= Vulkan Init =========================================
-namespace ncpp { namespace GL { VkInstance g_instance; VkPhysicalDevice g_physDev; VkDevice g_dev; VkQueue g_Queue; 
+namespace ncpp { namespace GL { VkInstance g_instance=VK_NULL_HANDLE; VkPhysicalDevice g_physDev=VK_NULL_HANDLE; VkDevice g_dev; VkQueue g_queue; 
 	unsigned char _VKVer = 10; const unsigned char& VKVer=_VKVer;
 
-VkInstance createVKInstance(const char* appName, char VkVer=10){ 
+VkInstance createVKInstance(const char* appName, char VkVer=10){
 	VkInstance instance; VkApplicationInfo appInfo = {};
 	appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
 	appInfo.pApplicationName = appName;
@@ -234,40 +252,38 @@ VkInstance createVKInstance(const char* appName, char VkVer=10){
 	createInfo.enabledLayerCount = 0;
 	if(vkCreateInstance(&createInfo, NULL, &instance) != VK_SUCCESS){ Except("Failed to create Vulkan Instance!\n"); return NULL; } return instance; }
 	
-bool createVKDevice(){ // Physical Device
-	int devCnt = 0; vkEnumeratePhysicalDevices(g_instance, &devCnt, NULL);
-	if(devCnt==0){ Except("createVKDevice(): Failed to find GPUs with Vulkan support!\n"); return false; }
-	VkPhysicalDevice* devices = new VkPhysicalDevice[devCnt];
-	vkEnumeratePhysicalDevices(g_instance, &devCnt, devices); g_physDev = devices[0]; delete[] devices; // Берем первое доступное
+VkDevice createVKDevice(VkPhysicalDevice& physDev, unsigned int devId=0){ // Physical Device
+	if(physDev==VK_NULL_HANDLE){
+		unsigned int devCnt = 0; vkEnumeratePhysicalDevices(g_instance, &devCnt, NULL);
+		if(devCnt==0){ Except("createVKDevice(): Failed to find GPUs with Vulkan support!\n"); return VK_NULL_HANDLE; }
+		VkPhysicalDevice* devices = new VkPhysicalDevice[devCnt];
+		vkEnumeratePhysicalDevices(g_instance, &devCnt, devices); if(devId>=devCnt) devId=0; physDev = devices[devId]; delete[] devices; }
 
 	// Logical Device и очереди
-	float queuePriority = 1.0f; VkDeviceQueueCreateInfo queueCreateInfo = {};
+	VkDeviceQueueCreateInfo queueCreateInfo = {};
 	queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-	queueCreateInfo.queueFamilyIndex = 0; // Упрощенно
+	queueCreateInfo.queueFamilyIndex = 0;
 	queueCreateInfo.queueCount = 1;
-	queueCreateInfo.pQueuePriorities = &queuePriority;
+	float queuePriority = 1.0f; queueCreateInfo.pQueuePriorities = &queuePriority;
 
 	const char* deviceExtensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME }; VkDeviceCreateInfo devCreateInfo = {};
 	devCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-	devCreateInfo.queueCreateInfoCount = 1;
 	devCreateInfo.pQueueCreateInfos = &queueCreateInfo;
+	devCreateInfo.queueCreateInfoCount = 1;
 	devCreateInfo.enabledExtensionCount = 1;
 	devCreateInfo.ppEnabledExtensionNames = deviceExtensions;
 
-	if(vkCreateDevice(g_physDev, &devCreateInfo, NULL, &g_dev) != VK_SUCCESS){ Except("createVKDevice(): Failed to create Vulkan logical device!\n"); return false; }
-	vkGetDeviceQueue(g_dev, 0, 0, &g_Queue); print("(#) Vulkan context & surface successfully initialized.\n"); return true;
-}
+	VkDevice dev;
+	if(vkCreateDevice(physDev, &devCreateInfo, NULL, &dev) != VK_SUCCESS){ Except("createVKDevice(): Failed to create Vulkan logical device!\n"); return VK_NULL_HANDLE; }
+	return dev; }
 
 void destroyVK(){
 	if(g_dev){ vkDeviceWaitIdle(g_dev); vkDestroyDevice(g_dev, NULL); g_dev = NULL; }
 	if(g_instance){ vkDestroyInstance(g_instance, NULL); g_instance = NULL; } }
 
-bool initVK(const char* name="ncpp Vulkan App"){ if(!loadVKLib()) return false;
-	loadVKCore(); g_instance = createVKInstance(name); loadVKFnInstance(g_instance);
-	createVKDevice(); loadVKFnDevice(g_dev);
-}
-
-const char* GLVersion(){ return "Vulkan -.-"; }
-bool initGL(){ return initVK(); }
-
+bool initVK(const char* name="ncpp Vulkan App"){ if(!loadVKLib()) return false; loadVKCore(); 
+	g_instance = createVKInstance(name); if(!loadVKFnInstance(g_instance)) return false;
+	g_dev = createVKDevice(g_physDev); if(!loadVKFnDevice(g_dev)) return false;
+	vkGetDeviceQueue(g_dev, 0, 0, &g_queue); if(g_queue==VK_NULL_HANDLE) return false;
+	print("(#) initVK(): Vulkan context & surface successfully initialized.\n"); return true; }
 } }

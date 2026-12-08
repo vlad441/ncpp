@@ -2,7 +2,8 @@
 #pragma once
 #ifndef NCPP_H_DEF
 #define NCPP_H_DEF
-#define NCPP_VER "v0.0.1-dev.1.5" //Old: v0.0.x-y-revZ; Alternative: v0.0.x-dev.Y.Z+revN, v0.0.x-rc.Y.Z+revN, v0.0.1+dev //https://semver.org/lang/ru/
+#define NCPP_VER "v0.0.1-dev.1.6" //Old: v0.0.x-y-revZ; Alternative: v0.0.x-dev.Y.Z+revN, v0.0.x-rc.Y.Z+revN, v0.0.1+dev //https://semver.org/lang/ru/
+//#define NVER_MAJOR 0
 //#define NCPP_VER_MAJOR 0
 //#define NCPP_VER_MINOR 0
 //#define NCPP_VER_PATCH 1
@@ -67,6 +68,10 @@ void* operator new(size_t size, void* ptr) noexcept; //Объявление си
 //#endif //NCPP_LIB_USE
 //#include "experimental/initializer_list.hpp"
 //#define NCPP_COUT_COLORED
+
+#if defined(NCPP_LNKLIBS_LINKER) && (defined(NCPP_LNKLIBS_STATIC) || defined(NCPP_LNKLIBS_RUNTIME))
+#undef NCPP_LNKLIBS_LINKER
+#endif
 
 #if defined(__GNUC__) && __GNUC__ < 4
 #include "sys/gcc3_def.h"

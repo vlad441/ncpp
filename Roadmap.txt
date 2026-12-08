@@ -1,3 +1,10 @@
+For rc.1:
+ - AES_GCM encryption
+ - SocketPool tests
+ - async res.sendFile();
+ - Thread: DWORD __stdcall WinThread(void* fnPtr);
+ - IPAddr String -> uint64_t
+
 - print(long long v): SFINAE use for numbers.
 - Array: _reallocT(): move семантика, type traits.
 - Стандартизация обработки ошибок.
@@ -58,6 +65,7 @@
 -- CI/CD (+/-)
 - Упаковать либу в .deb пакет?
 - Производительность: Минимизация вызовов malloc/free, SSO, SlabAllocator?
+- Безопасность памяти: -D_GLIBCXX_ASSERTIONS / -D_GLIBCXX_DEBUG / -D_MSVC_STL_HARDENING / NCPP_MEMSAFETY / NCPP_MEM_HARDENING?
 
 https://en.wikipedia.org/wiki/Windows_Native_API
 https://emn178.github.io/online-tools/

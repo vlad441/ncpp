@@ -1,6 +1,9 @@
 #ifndef _WIN32
 #include <pthread.h>
 #endif
+// lock-free:
+// - EBR -> QSBR (Quiescent-State-Based Reclamation)
+// - HP (Hazard Pointers)
 namespace ncpp {
 	#ifdef _WIN32
 	struct Mutex { //aka std::mutex (С++11)
@@ -27,43 +30,84 @@ namespace ncpp {
 	template<typename T> struct lock_guard { lock_guard(T& mtx) : _mtx(mtx){ _mtx.lock(); } ~lock_guard(){ _mtx.unlock(); } private: T& _mtx; }; //LockGuard?
 	
 	struct condition_variable;
-	struct Thread { static int _stacklim; //aka std::thread (С++11)
+	struct Thread { //aka std::thread (С++11) 
+		struct Id {
+			#ifdef _WIN32
+			DWORD _id; Id(DWORD id) : _id(id){} Id() : _id(0){} 
+			bool operator==(const Id& other) const { return _id == other._id; }
+			bool operator!=(const Id& other) const { return _id != other._id; }
+			bool operator<=(const Id& other) const { return _id <= other._id; }
+			bool operator>=(const Id& other) const { return _id >= other._id; }
+			bool operator<(const Id& other) const { return _id < other._id; }
+			bool operator>(const Id& other) const { return _id > other._id; }
+			#else
+			pthread_t _id; Id(const pthread_t& id) : _id(id){} Id(){ memset(&_id, 0, sizeof(pthread_t)); }
+			bool operator==(const Id& other) const { return pthread_equal(_id, other._id) != 0; }
+			bool operator!=(const Id& other) const { return pthread_equal(_id, other._id) == 0; }
+			bool operator<=(const Id& other) const { return memcmp(&_id, &other._id, sizeof(pthread_t)) <= 0; }
+			bool operator>=(const Id& other) const { return memcmp(&_id, &other._id, sizeof(pthread_t)) >= 0; }
+			bool operator<(const Id& other) const { return memcmp(&_id, &other._id, sizeof(pthread_t)) < 0; }
+			bool operator>(const Id& other) const { return memcmp(&_id, &other._id, sizeof(pthread_t)) > 0; }
+			#endif	
+		}; static int _stacklim; 
 	    Thread() : started(false), joined(false){}
 		template<typename T>
 	    Thread(void(*func)(T*), void* arg=NULL) : started(false), joined(false){ start((void*(*)(void*))func, arg); }
+	    Thread(void(*func)(size_t), size_t arg=0) : started(false), joined(false){ start((void*(*)(void*))func, (void*)arg); } //uintptr_t
 		Thread(void(*func)()) : started(false), joined(false){ start((void*(*)(void*))func, NULL); }
-		~Thread(){ if(joinable()) detach(); }
+		~Thread(){ if(joinable()) join(); } ///aka std::jthread (C++20) //if(joinable()) detach();
 		
 		bool joinable() const { return started && !joined; }
+		Id getId() const { return _thr; }
 		#ifdef _WIN32
-		void join(){ if(!joinable()){ return; } HANDLE hThread = OpenThread(SYNCHRONIZE, FALSE, id); WaitForSingleObject(hThread, INFINITE); CloseHandle(hThread); joined = true; }
-		void detach(){ if(!joinable()){ return; } joined = true; }
+		Thread& join(){ if(!joinable()){ return *this; } HANDLE hThread = OpenThread(SYNCHRONIZE, FALSE, _thr._id); WaitForSingleObject(hThread, INFINITE); CloseHandle(hThread); joined = true; return *this; }
+		Thread& detach(){ if(!joinable()){ return *this; } joined = true; return *this; }
 		void kill(){ HANDLE hThread = OpenThread(THREAD_TERMINATE, FALSE, native_handle()); TerminateThread(hThread, 0); CloseHandle(hThread); }
 			
-		unsigned int get_id() const { return id; } DWORD native_handle() const { return id; }
+		DWORD native_handle() const { return _thr._id; }
 		static unsigned hardware_concurrency(){ SYSTEM_INFO sysinfo; GetSystemInfo(&sysinfo); return sysinfo.dwNumberOfProcessors; }
-		DWORD id; private: bool started; bool joined;
-			void start(void*(*func)(void*), void* arg=NULL){ HANDLE handle = CreateThread(NULL, _stacklim, (LPTHREAD_START_ROUTINE)func, arg, 0, &id);
+		//static Id getTID(){ return Id(GetCurrentThreadId()); }
+		//static unsigned long _getNativeTID(){ return GetCurrentThreadId(); }
+		private:
+			//TODO: UB: warning: cast between incompatible function types from 'void (*)(size_t)' to 'void (*)(void*)' [-Wcast-function-type]: https://en.cppreference.com/cpp/language/reinterpret_cast#Call_compatibility
+			//template <void (*func)(void*)> static DWORD __stdcall _WinThread(void*(*func)(void*), void* arg=NULL){ func(arg); } //For x32 __stdcall ABI.
+			void start(void*(*func)(void*), void* arg=NULL){ HANDLE handle = CreateThread(NULL, _stacklim, (LPTHREAD_START_ROUTINE)func, arg, 0, &_thr._id);
 				if(handle == NULL){ Except("winapi: Thread create error\n"); } CloseHandle(handle); started = true; }
 		#else
-		void join(){ if(!joinable()){ return; } pthread_join(id, NULL); joined = true; }
-		void detach(){ if(!joinable()){ return; } pthread_detach(id); joined = true; }
+		Thread& join(){ if(!joinable()){ return *this; } pthread_join(_thr._id, NULL); joined = true; return *this; }
+		Thread& detach(){ if(!joinable()){ return *this; } pthread_detach(_thr._id); joined = true; return *this; }
 		void kill(){ pthread_cancel(native_handle()); }
 			
-		unsigned int get_id() const { return id; } pthread_t native_handle() const { return id; }
+		pthread_t native_handle() const { return _thr._id; }
 		static unsigned hardware_concurrency(){ return sysconf(_SC_NPROCESSORS_ONLN); }
-		pthread_t id; private: bool started; bool joined;
-		    void start(void*(*func)(void*), void* arg=NULL){ bool ok=false; if(_stacklim<=0){ ok=pthread_create(&id, NULL, func, arg)==0; }
-				else{ pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, _stacklim); ok=pthread_create(&id, &attr, func, arg)==0; }
+		//static Id getTID(){ return Id(pthread_self()); }
+		//static unsigned long _getNativeTID(){ return syscall(SYS_gettid); }
+		private:
+			//static void* _PThread(void*(*func)(void*), void* arg=NULL){ func(arg); }
+			void start(void*(*func)(void*), void* arg=NULL){ bool ok=false; if(_stacklim<=0){ ok=pthread_create(&_thr._id, NULL, func, arg)==0; }
+				else{ pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, _stacklim); ok=pthread_create(&_thr._id, &attr, func, arg)==0; }
 				if(!ok){ Except("pthread: Thread create error\n"); } started = true; }
-		#endif	
+		#endif
+		Id _thr; bool started; bool joined; public:
 			//void _prokladka(){}
 			//struct _Args { T arg1, T arg2, T arg3 };
 			
 		//Bug 58909 - C++11's condition variables fail with static linking (-static -pthread)
 		//https://gcc.gnu.org/bugzilla/show_bug.cgi?id=58909
 		struct ConditionVariable; typedef condition_variable CondV; struct Signal;
+		
+		#define _MOVE_T Thread 
+		
+		#if defined(__GNUC__) && __GNUC__ >= 4 //TODO: tmp fix for gcc 3.4.2: move_semantics.hpp:13: error: `ncpp::Thread::Thread(const ncpp::Thread&)' is private (ncpp::Timers::add, _TimerThr.steal)
+		#define _MOVE_T_NOCOPY
+		#endif
+		
+		#include "../base/move_semantics.hpp"
+		friend void swap(Thread& t1, Thread& t2){ if(&t1==&t2) return; Thread::Id tmpId=t1._thr; t1._thr=t2._thr; t2._thr=tmpId; 
+			bool tmp=t1.started; t1.started=t2.started; t2.started=tmp; tmp=t1.joined; t1.joined=t2.joined; t2.joined=tmp; }
+		friend void move(Thread& dst, Thread& tmp){ if(&dst==&tmp) return; dst._thr=tmp._thr; tmp._thr=Id(); tmp.joined=true; }
 	}; int Thread::_stacklim=0;
+	//uint32_t hash(const Thread::Id& id){ return Fnv1a(c, strlen(c)); }
 	
 	#ifdef _WIN32
 	struct Semaphore { Semaphore(int count = 0){ _semaphore = CreateSemaphore(NULL, count, count, NULL); }
@@ -83,7 +127,7 @@ namespace ncpp {
 	struct condition_variable {
         condition_variable(){ InitializeConditionVariable(&cond); }
 		
-        void wait(Mutex& mtx){ CRITICAL_SECTION _mtx=mtx.native_handle(); SleepConditionVariableCS(&cond, &_mtx, INFINITE); }
+        void wait(Mutex& mtx){ CRITICAL_SECTION& _mtx=mtx.native_handle(); SleepConditionVariableCS(&cond, &_mtx, INFINITE); }
         void wait(unique_lock<Mutex>& lock){ wait(*lock.mutex()); }
         void notify_one(){ WakeConditionVariable(&cond); }
         void notify_all(){ WakeAllConditionVariable(&cond); }
@@ -147,105 +191,123 @@ namespace ncpp {
 		operator T() const { return load(); }
 		private: volatile T _value; };
 	
-	template<typename T>
-	struct SharedPtr { // aka std::shared_ptr (С++11)
-		SharedPtr() : ptr(NULL), ctrl(NULL){}
-		explicit SharedPtr(T* p) : ptr(p), ctrl(p?new CtrlBlock(1):NULL){}
-		SharedPtr(const SharedPtr<T>& other) : ptr(other.ptr), ctrl(other.ctrl){ if(ctrl) ++(ctrl->rcount); }
-		~SharedPtr(){ release(); }
-		//SharedPtr<T>& operator=(T* p){ reset(p); return *this; }
-		SharedPtr<T>& operator=(const SharedPtr<T>& other){ if(this == &other) return *this;
-			release(); ptr = other.ptr; ctrl = other.ctrl; if(ptr) ++(ctrl->rcount); return *this; }
+	template<typename T> //template <typename T, void* (*_allocFN)(size_t) = malloc, void (*_freeFN)(void*) = free> 
+	struct SPtr { // aka std::shared_ptr (С++11)
+		//SPtr() : _ptr(NULL), ctrl(NULL){}
+		explicit SPtr(T* p = NULL) : _ptr(p), ctrl(p?new CtrlBlock(1):NULL){}
+		SPtr(const SPtr<T>& other) : _ptr(other._ptr), ctrl(other.ctrl){ if(ctrl) ++(ctrl->rcount); }
+		~SPtr(){ release(); }
 		
-		T* get() const { return ptr; }
+		//SPtr<T>& operator=(T* p){ reset(p); return *this; }
+		SPtr<T>& operator=(const SPtr<T>& other){ if(this == &other) return *this;
+			release(); _ptr = other._ptr; ctrl = other.ctrl; if(ctrl) ++(ctrl->rcount); return *this; }
+			
+		T& operator*() const { return *_ptr; }
+		T* operator->() const { return _ptr; }
+		bool operator==(const SPtr<T>& other) const { return _ptr==other._ptr; }
+		bool operator==(T* p) const { return _ptr==p; }
+		
+		T* get() const { return _ptr; }
+		void reset(T* p = NULL){ if(_ptr == p) return; release(); _ptr = p; ctrl = p?new CtrlBlock(1):NULL; }
+		void release(){ if(ctrl!=NULL && ctrl->rcount.fetch_sub(1) == 1){ delete _ptr; delete ctrl; _ptr = NULL; ctrl = NULL; } }
 		int use_count() const { return ctrl?ctrl->rcount.load():0; }
-		void reset(T* p = NULL){ if(ptr == p) return; release(); ptr = p; ctrl = p?new CtrlBlock(1):NULL; }
-
-		T& operator*() const { return *ptr; }
-		T* operator->() const { return ptr; }
-		bool operator==(const SharedPtr<T>& other) const { return ptr==other.ptr; }
-		bool operator==(T* p) const { return ptr==p; }
-
-		private: struct CtrlBlock { CtrlBlock(int count=0) : rcount(count){} Atomic<int> rcount; }; T* ptr; CtrlBlock* ctrl;
-			void release(){ if(ctrl!=NULL && ctrl->rcount.fetch_sub(1) == 1){ delete ptr; delete ctrl; ptr = NULL; ctrl = NULL; } } };
-	#if __cplusplus >= 201103L
-	template<typename T> using SPtr = SharedPtr<T>;
-	#else
-	template<typename T> struct SPtr : SharedPtr<T>{};
-	#endif
-	
-	template<typename T>
-	struct UniquePtr { //aka std::unique_ptr (С++11)
-		//UniquePtr() : ptr(new T()){}
-		explicit UniquePtr(T* p = nullptr) : ptr(p){}
-		~UniquePtr(){ delete ptr; }
-
+		
 		#if __cplusplus >= 201103L
-		UniquePtr(const UniquePtr&) = delete; UniquePtr& operator=(const UniquePtr&) = delete;
-		
-		UniquePtr(UniquePtr&& other) : ptr(other.ptr){ other.ptr = nullptr; }
-		UniquePtr& operator=(UniquePtr&& other){ reset(other.release()); return *this; }
-		
-		UniquePtr& steal(UniquePtr& tmp){ move(*this, tmp); return *this; }
-		UniquePtr& steal(UniquePtr&& tmp){ move(*this, tmp); return *this; }
-		friend void move(UniquePtr& dst, UniquePtr&& tmp){ move(dst, (UniquePtr&)tmp); }
+		//SPtr(SPtr&& other);
+		//SPtr& operator=(SPtr&& other);
+		//friend void move(SPtr& dst, SPtr&& tmp){ move(dst, (SPtr&)tmp); }
 		#else
-		private: UniquePtr(const UniquePtr&); UniquePtr& operator=(const UniquePtr&); public:
-		UniquePtr& steal(const UniquePtr& victim){ move(*this, (UniquePtr&)victim); return *this; }
-		friend void move(UniquePtr& dst, const UniquePtr& victim){ move(dst, (UniquePtr&)victim); }
+		//friend void move(SPtr& dst, const SPtr& victim){ move(dst, (SPtr&)victim); }
 		#endif
 
-		T& operator*() const { return *ptr; }
-		T* operator->() const { return ptr; }
-		bool operator==(const UniquePtr<T>& other) const { return ptr==other.ptr; }
-		bool operator==(T* p) const { return ptr==p; }
-		T* get() const { return ptr; }
-		void reset(T* p = nullptr){ if(ptr == p) return; delete ptr; ptr = p; }
-		T* release() noexcept { T* tmp = ptr; ptr = nullptr; return tmp; }
-		void swap(UniquePtr& other) noexcept { T* tmp=ptr; ptr=other.ptr; other.ptr=tmp; }
-		
-		friend void swap(UniquePtr& a, UniquePtr& b) noexcept { a.swap(b); }
-		friend void move(UniquePtr& dst, UniquePtr& src) noexcept { dst.reset(src.release()); }
-		//friend void move(UniquePtr& dst, UniquePtr& src) noexcept { if (&dst == &src) return; if(dst.ptr) delete dst.ptr; dst.ptr=src.ptr; src.ptr=nullptr; }
-		private: T* ptr; };
+		private: struct CtrlBlock { CtrlBlock(int count=0) : rcount(count){} Atomic<int> rcount; }; T* _ptr; CtrlBlock* ctrl; };
 	#if __cplusplus >= 201103L
-	template<typename T> using UPtr = UniquePtr<T>;
+	template<typename T> using SharedPtr = SPtr<T>;
 	#else
-	template<typename T> struct UPtr : UniquePtr<T>{};
+	#define SharedPtr SPtr //template<typename T> struct SharedPtr : SPtr<T>{}; 
 	#endif
 	
-	namespace Timers { Mutex _ThrMtx; bool _run=false; Thread _TimerThr; int _tMaxIdx=0; static void _handler();
+	template<typename T> //template <typename T, void* (*_allocFN)(size_t) = malloc, void (*_freeFN)(void*) = free> 
+	struct UPtr { //aka std::unique_ptr (С++11)
+		//UPtr() : ptr(new T()){}
+		explicit UPtr(T* p = NULL) : _ptr(p){}
+		~UPtr(){ delete _ptr; }
+
+		T& operator*() const { return *_ptr; }
+		T* operator->() const { return _ptr; }
+		bool operator==(const UPtr<T>& other) const { return _ptr==other._ptr; }
+		bool operator==(T* p) const { return _ptr==p; }
+		
+		T* get() const { return _ptr; }
+		void reset(T* p = NULL){ if(_ptr == p) return; delete _ptr; _ptr = p; }
+		T* release() noexcept { T* tmp = _ptr; _ptr = NULL; return tmp; }
+		void swap(UPtr& other) noexcept { T* tmp=_ptr; _ptr=other._ptr; other._ptr=tmp; }
+		
+		#if __cplusplus >= 201103L
+		UPtr(const UPtr&) = delete; UPtr& operator=(const UPtr&) = delete;
+		
+		UPtr(UPtr&& other) : _ptr(other._ptr){ other._ptr = NULL; }
+		UPtr& operator=(UPtr&& other){ reset(other.release()); return *this; }
+		
+		UPtr& steal(UPtr& tmp){ move(*this, tmp); return *this; }
+		UPtr& steal(UPtr&& tmp){ move(*this, tmp); return *this; }
+		friend void move(UPtr& dst, UPtr&& tmp){ move(dst, (UPtr&)tmp); }
+		#else
+		private: UPtr(const UPtr&); UPtr& operator=(const UPtr&); public:
+		UPtr& steal(const UPtr& victim){ move(*this, (UPtr&)victim); return *this; }
+		friend void move(UPtr& dst, const UPtr& victim){ move(dst, (UPtr&)victim); }
+		#endif
+		
+		friend void swap(UPtr& a, UPtr& b) noexcept { a.swap(b); }
+		friend void move(UPtr& dst, UPtr& src) noexcept { dst.reset(src.release()); }
+		//friend void move(UPtr& dst, UPtr& src) noexcept { if (&dst == &src) return; if(dst._ptr) delete dst._ptr; dst._ptr=src._ptr; src._ptr=nullptr; }
+		private: T* _ptr; };
+	#if __cplusplus >= 201103L
+	template<typename T> using UniquePtr = UPtr<T>;
+	#else
+	#define UniquePtr UPtr //template<typename T> struct UniquePtr : UPtr<T>{};
+	#endif
+	
+	namespace Timers { Mutex _ThrMtx; bool _ThrAutoCreate=true; bool _run=false; Thread _TimerThr; int _tMaxIdx=0; void _handler();
 		struct Timer { void(*func)(void*); long long msec; long long last; bool once; void* arg; }; typedef HashMap<int, Timer> TimersL;
 		TimersL tList;
 		template<typename F>
 		int add(F func, int msec, bool once=false, void* arg=NULL){ Timer timer; timer.func=(void(*)(void*))func; 
 			timer.arg=(void*)arg; timer.msec=msec; timer.last=GetTimestamp('m'); timer.once=once; 
 			_ThrMtx.lock(); bool empty=tList.empty(); tList[_tMaxIdx]=timer; /*tList.push(timer);*/ int idx=_tMaxIdx++; _ThrMtx.unlock();
-			if(empty){ _TimerThr=Thread(_handler); /*_TimerThr.detach();*/ } return idx; }
-		
-		static void _handler(){ _run=true;
-			while(!tList.empty()){ long long minTime = 9223372036854775807LL; long long now = GetTimestamp('m');
-				for(TimersL::Iter it = tList.begin(); it != tList.end(); ++it){ Timer& t = it->second;
-					long long timeLeft = t.msec-(now-t.last); if(timeLeft < minTime){ minTime = timeLeft; } }
+			if(empty&&_ThrAutoCreate){ _TimerThr.steal(Thread(_handler)); /*_TimerThr.detach();*/ } return idx; }
+			
+		long long _calcAwaitTime(){ long long minTime = 9223372036854775807LL; long long now = GetTimestamp('m');
+			for(TimersL::Iter it = tList.begin(); it != tList.end(); ++it){ Timer& t = it->second;
+				long long timeLeft = t.msec-(now-t.last); if(timeLeft < minTime){ minTime = timeLeft; } } return minTime; }
 				
-				if(minTime>0&&minTime!=LLONG_MAX){ Sleep((int)minTime); } now = GetTimestamp('m');
-				for(TimersL::Iter it = tList.begin(); it != tList.end(); ){ if(!_run){ _ThrMtx.lock(); tList.clear(); _ThrMtx.unlock(); break; } 
-					Timer& t = it->second;
-					if((now-t.last) >= t.msec){ t.func(t.arg); t.last += t.msec;
-						if(t.once){ _ThrMtx.lock(); it = tList.erase(it); _ThrMtx.unlock(); continue; } } ++it; }
-			} }
+		void _execTimers(){ long long now = GetTimestamp('m');
+			for(TimersL::Iter it = tList.begin(); it != tList.end(); ){ if(!_run){ tList.clear(); break; } Timer& t = it->second; 
+				if((now-t.last) >= t.msec){ t.func(t.arg); t.last += t.msec; if(t.once){ it = tList.erase(it); continue; } } ++it; } }
+				
+		void _execTimersMtx(){ long long now = GetTimestamp('m');
+			for(TimersL::Iter it = tList.begin(); it != tList.end(); ){ if(!_run){ _ThrMtx.lock(); tList.clear(); _ThrMtx.unlock(); break; } 
+				Timer& t = it->second;
+				if((now-t.last) >= t.msec){ t.func(t.arg); t.last += t.msec;
+					if(t.once){ _ThrMtx.lock(); it = tList.erase(it); _ThrMtx.unlock(); continue; } } ++it; } }
+		
+		void _handler(){ _run=true;
+			while(!tList.empty()){ long long minTime = _calcAwaitTime(); if(minTime>0&&minTime!=LLONG_MAX){ Sleep((int)minTime); } _execTimersMtx(); } }
+			
 		void clear(){ _run=false; _tMaxIdx=0; }
-		void wait(){ if(_TimerThr.joinable()) _TimerThr.join(); }
-		void detach(){ if(_TimerThr.joinable()) _TimerThr.detach(); }
+		void wait(){ _TimerThr.join(); }
+		void detach(){ _TimerThr.detach(); }
 		void Delete(int idx){ _ThrMtx.lock(); tList.erase(idx); if(tList.empty()){ _tMaxIdx=0; } _ThrMtx.unlock(); }
 	}
 	
 	void clearInterval(int id){ Timers::Delete(id); }
 	template<typename T>
 	int setInterval(void(*func)(T*), int msec, void* arg=NULL){ return Timers::add(func, msec, false, arg); };
+	int setInterval(void(*func)(size_t), int msec, size_t arg=0){ return Timers::add(func, msec, false, (void*)arg); };
 	int setInterval(void(*func)(), int msec){ return Timers::add(func, msec, false); };
 	template<typename T>
 	int setTimeout(void(*func)(T*), int msec, void* arg=NULL){ return Timers::add(func, msec, true, arg); };
+	int setTimeout(void(*func)(size_t), int msec, size_t arg=0){ return Timers::add(func, msec, true, (void*)arg); };
 	int setTimeout(void(*func)(), int msec){ return Timers::add(func, msec, true); };
 	
 }

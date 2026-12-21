@@ -131,7 +131,6 @@ int _FromNativeKeyID(int kid){
 		case 65450: return NCPP_VKEYS_FN+36; // Num *
 		case 65455: return NCPP_VKEYS_FN+37; // Num /
 		case 65439: return NCPP_VKEYS_FN+38; // Num . (Del)
-		
 	}
 	#endif
 	return kid; 
@@ -157,12 +156,14 @@ int _FromNativeKeyID(int kid){
 			case NCPP_VKEYS_FN+37: return "Num /"; case NCPP_VKEYS_FN+38: return "Num . (Del)"; } return "(Unknown)"; }
 } }
 
-// - **Поддержка графики:**
-// - - [x] OpenGL 2.0+
-// - - [ ] Vulkan
+// - **Поддержка оконных систем:**
 // - - [x] GDI/GDI+ (частично)
 // - - [x] X11 (частично)
 // - - [ ] Wayland
+// - **Поддержка графики:**
+// - - [x] OpenGL 2.0+
+// - - [ ] Vulkan
+// - - [ ] CPU Render
 
 #ifdef _WIN32
 #include "winapi.cpp"
@@ -181,12 +182,36 @@ int _FromNativeKeyID(int kid){
 
 #endif
 
-#ifdef USE_VULKAN
-#include "../experimental/gl/vulkan.cpp"
-#elif !defined(NOUSE_GL)	
-#include "opengl-loader.cpp"
-#include "opengl.cpp"
+
+#ifndef NOUSE_GL
+#ifdef USE_EXPERIMENTAL
+#include "../experimental/gl/gl-math.cpp"
 #endif
 
-//#include "../experimental/gl/gl-math.cpp"
-//#include "../experimental/gl/images.cpp"
+#if defined(USE_VULKAN) && defined(USE_EXPERIMENTAL) //--- Vulkan ---
+#define NCPP_GPU_API "Vulkan"
+#include "../experimental/gl/vk-loader.cpp"
+#include "../experimental/gl/vulkan.cpp"
+#include "../experimental/gl/vk-render.cpp"
+
+#elif defined(USE_CPU_RENDER) && defined(USE_EXPERIMENTAL) //--- CPU render ---
+#define NCPP_GPU_API "CPU"
+#include "../experimental/gl/cpu-render.cpp"
+
+#else //--- OpenGL ---
+#define NCPP_GPU_API "OpenGL"
+#include "ogl-loader.cpp"
+#include "opengl.cpp"
+
+#ifdef USE_EXPERIMENTAL
+#include "../experimental/gl/ogl-render.cpp"
+#endif 
+
+#endif //USE_VULKAN (End Render Select)
+
+#ifdef USE_EXPERIMENTAL
+#include "../experimental/gl/gl-engine.cpp"
+#endif
+
+#endif //NOUSE_GL
+

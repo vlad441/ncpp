@@ -16,6 +16,7 @@
 	- [Socket.recvTimeout()](#socketrecvtimeout)
 	- [Socket.setNonBlocking()](#socketsetnonblocking)
 	- [Socket.setKeepAlive()](#socketsetkeepalive)
+	- [Socket.setReusePort()](#socketsetreuseport)
 	- [Socket.type()](#sockettype)
 - [ncpp::TCPSocket](#ncpptcpsocket)
 	- [TCPSocket.send()](#tcpsocketsend)
@@ -143,6 +144,16 @@ inline bool setKeepAlive(bool en=true, int idle_time=720, int interval=5, int cn
 ```
 Включает и настраивает механизм TCP Keep-Alive.
 
+### Socket.setReusePort()
+```cpp
+static void setReusePort(int sockfd1, bool en);
+inline void setReusePort(bool en=true);
+```
+Включает возможность ОС привязать один порт нескольким потокам. В этом случае ОС будет распараллеливать новые подключения по потокам.
+Поддержка ОС:
+ - Windows 10+
+ - Linux >= 3.9
+
 ### Socket.type()
 ```cpp
 String type();
@@ -177,12 +188,15 @@ Buffer recv();
 
 ### TCPSocket.accept()
 ```cpp
-TCPSocket* accept() const;
-TCPSocket _accept() const;
+TCPSocket* accept(Socket* (*allocFN)() = NULL) const;
+static TCPSocket* accept(int srvfd, Socket* (*allocFN)());
+
 int acceptFd() const;
-int acceptFd(IPAddr* addr) const;
+static int acceptFd(int srvfd);
+static int acceptFd(int srvfd, IPAddr* addr);
 ```
 Ожидает новое подключение к сокету (возможно только после привязки `bind()` и `listen()`). Если `TCPSocket.getfd()` равен `-1`, произошла ошибка.
+Функция `accept` также может принимать кастомный аллокатор `Socket* (*allocFN)()` для создания сокета.
 
 ## ncpp::UDPSocket
 ```cpp

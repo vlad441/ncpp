@@ -14,8 +14,8 @@
     - [Thread.join()](#threadjoin)
     - [Thread.detach()](#threaddetach)
     - [Thread.kill()](#threadkill)
-    - [Thread.get_id()](#threadget_id)
-    - [Thread.hardware_concurrency()](#threadhardware_concurrency)
+    - [Thread.getId()](#threadgetid)
+    - [Thread::hardware_concurrency()](#threadhardware_concurrency)
 - [ncpp::Thread::Signal](#ncppthreadsignal)
     - [Signal.wait()](#signalwait)
     - [Signal.notify()](#signalnotify)
@@ -115,8 +115,10 @@ template<typename T> lock_guard(T& mtx); //Mutex& mtx
 Thread();
 template<typename T>
 Thread(void(*func)(T*), void* arg=NULL);
+Thread(void(*func)(size_t), size_t arg=0);
 Thread(void(*func)());
 ```
+> Примечание: Самая совместимая сигнатура функции для создания потока: `void*(*)(void*)` - остальные сигнатуры могут быть `UB` согласно букве стандарта.
 
 ### Thread.joinable()
 ```cpp
@@ -126,13 +128,13 @@ bool joinable() const;
 
 ### Thread.join()
 ```cpp
-void join();
+Thread& join();
 ```
 Блокирует текущий поток до завершения выполнения потока, представленного объектом.
 
 ### Thread.detach()
 ```cpp
-void detach();
+Thread& detach();
 ```
 Разрывает связь между объектом и потоком. Поток продолжает выполнение в фоновом режиме.
 
@@ -142,13 +144,13 @@ void kill();
 ```
 Принудительно завершает выполнение потока. (Использовать с осторожностью).
 
-### Thread.get_id()
+### Thread.getId()
 ```cpp
-unsigned int get_id() const;
+Thread::Id getId() const;
 ```
-Возвращает системный идентификатор потока.
+Возвращает обертку идентификатора потока `Thread::Id`.
 
-### Thread.hardware_concurrency()
+### Thread::hardware_concurrency()
 ```cpp
 static unsigned hardware_concurrency();
 ```
@@ -358,6 +360,7 @@ void clearInterval(int id);
 ```cpp
 template<typename T>
 int setInterval(void(*func)(T*), int msec, void* arg = NULL);
+int setInterval(void(*func)(size_t), int msec, size_t arg=0);
 int setInterval(void(*func)(), int msec);
 ```
 Запускает выполнение функции каждые `msec` миллисекунд.
@@ -366,6 +369,7 @@ int setInterval(void(*func)(), int msec);
 ```cpp
 template<typename T>
 int setTimeout(void(*func)(T*), int msec, void* arg = NULL);
+int setTimeout(void(*func)(size_t), int msec, size_t arg=0);
 int setTimeout(void(*func)(), int msec);
 ```
 Запускает выполнение функции один раз через `msec` миллисекунд.

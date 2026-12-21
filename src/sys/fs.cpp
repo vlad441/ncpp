@@ -12,7 +12,7 @@
 //#define DEF_STREAM_SZ 16384
 namespace ncpp {
 
-/*struct EventEmitter { 
+/*struct EventEmitter {
 	void on(String event, void (*callback)());
 	void once(String event, void (*callback)());
 	void emit(String event);
@@ -46,49 +46,60 @@ struct FStream : Stream { enum { IO_READ, IO_WRITE, IO_APPEND }; bool autodestro
 	FStream(const CString& fpath, char mode) : autodestroy(true){ open(fpath, mode); }
 	FStream(const FStream& other) : autodestroy(true){ _fd=other._fd; }
 	FStream& own(bool en=true){ autodestroy=en; return *this; }
+	~FStream(){ if(isOpen(_fd)&&autodestroy) close(); }
 #ifdef _WIN32
-	~FStream(){ if(_IsValidHandle(_fd)>0&&autodestroy) close(); }
-    typedef HANDLE FD_T; FD_T _fd; size_t getfd(){ return (size_t)_fd; } 
+    typedef HANDLE FD_T; FD_T _fd; size_t getFd(){ return (size_t)_fd; } 
 	FStream(size_t fd) : autodestroy(true){ _fd=(HANDLE)fd; }
-	bool _IsValidHandle(HANDLE h){ return h!=NULL && h!=INVALID_HANDLE_VALUE; }
-	bool isOpen(){ return _IsValidHandle(_fd)?true:false; }
-	bool is_open(){ return _IsValidHandle(_fd)?true:false; }
+	static bool isOpen(FD_T fd){ return fd!=NULL && fd!=INVALID_HANDLE_VALUE; } 
 	
-	bool open(const CString& fpath, char mode){ DWORD dwDesiredAccess = GENERIC_READ; DWORD dwCreationDisposition = OPEN_EXISTING; //IO_READ
-		if(mode == IO_WRITE){ dwDesiredAccess = GENERIC_WRITE; dwCreationDisposition = CREATE_ALWAYS; }
-		else if(mode == IO_APPEND){ dwDesiredAccess = GENERIC_WRITE; dwCreationDisposition = OPEN_ALWAYS; }
-		_fd = CreateFileW(_toWStr(fpath).c_str(), dwDesiredAccess, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, dwCreationDisposition, FILE_ATTRIBUTE_NORMAL, NULL);
-		if(_fd == INVALID_HANDLE_VALUE){ _fd=0; destroy(); return false; }
-		else if(mode == IO_APPEND){ SetFilePointer(_fd, 0, NULL, FILE_END); } return true; }
+	static FD_T openFd(const CString& fpath, char mode){ DWORD dwDesiredAccess = GENERIC_READ; DWORD dwCreationDisposition = OPEN_EXISTING; //IO_READ
+		switch(mode){ case IO_WRITE: { dwDesiredAccess = GENERIC_WRITE; dwCreationDisposition = CREATE_ALWAYS; break; }
+			case IO_APPEND: { dwDesiredAccess = GENERIC_WRITE; dwCreationDisposition = OPEN_ALWAYS; break; } }
+		FD_T fd = CreateFileW(_toWStr(fpath).c_str(), dwDesiredAccess, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, dwCreationDisposition, FILE_ATTRIBUTE_NORMAL, NULL);
+		if(mode == IO_APPEND){ SetFilePointer(fd, 0, NULL, FILE_END); } return fd; }
+		
+	static int read(FD_T fd, char* ptr, size_t size){ DWORD bytes; if(ReadFile(fd, ptr, (DWORD)size, &bytes, NULL)){ return (int)bytes; } return -1; }
+	static int write(FD_T fd, const char* ptr, size_t size){ DWORD wrbytes; BOOL result = WriteFile(fd, ptr, (DWORD)size, &wrbytes, NULL); return result?(int)wrbytes:-1; }
+	int read(char* ptr, size_t size){ return read(_fd, ptr, size); }
+	int write(const char* ptr, size_t size){ return write(_fd, ptr, size); }
+	
+	static void destroy(FD_T fd){ CloseHandle(fd); }
+	void destroy(){ destroy(_fd); _fd=0; }
+	void close(){ if(isOpen()) destroy(_fd); _fd=0; }
+	
+	static size_t size(FD_T fd){ LARGE_INTEGER fileSize; if(!GetFileSizeEx(fd, &fileSize)) return NPOS; return fileSize.QuadPart; }
 	
 	size_t pos(){ LARGE_INTEGER currPos; currPos.QuadPart = 0; LARGE_INTEGER offset; offset.QuadPart = 0;
 		if(SetFilePointerEx(_fd, offset, &currPos, FILE_CURRENT)){ return (size_t)currPos.QuadPart; } return NPOS; }
 	void setPos(size_t pos){ LARGE_INTEGER newPos; newPos.QuadPart = pos; SetFilePointerEx(_fd, newPos, NULL, FILE_BEGIN); }
-	size_t size(){ LARGE_INTEGER fileSize; if(!GetFileSizeEx(_fd, &fileSize)) return NPOS; return fileSize.QuadPart; }
-	void close(){ CloseHandle(_fd); _fd=0; }
-	
-	int read(char* ptr, size_t size){ DWORD bytesRead; if(ReadFile(_fd, ptr, (DWORD)size, &bytesRead, NULL)){ return (int)bytesRead; } return -1; }
-	int write(const char* ptr, size_t size){ DWORD wrbytes; BOOL result = WriteFile(_fd, ptr, (DWORD)size, &wrbytes, NULL); return result?(int)wrbytes:-1; }
 #else
-	~FStream(){ if(_fd>0&&autodestroy) close(); }
-	typedef int FD_T; FD_T _fd; size_t getfd(){ return _fd; } 
+	typedef int FD_T; FD_T _fd; size_t getFd(){ return _fd; } 
 	FStream(size_t fd) : autodestroy(true){ _fd=fd; }
-	bool is_open(){ return _fd>0?true:false; }
-	bool isOpen(){ return _fd>0?true:false; }
+	static bool isOpen(FD_T fd){ return fd>=0?true:false; }
 	
-	bool open(const CString& fpath, char mode){ int flags = 0; mode_t perms = 0744; // O_CREAT
-		if(mode == IO_READ){ flags = O_RDONLY; } else if(mode == IO_WRITE){ flags = O_WRONLY | O_CREAT | O_TRUNC; }
-		else if(mode == IO_APPEND){ flags = O_WRONLY | O_CREAT | O_APPEND; }
-		_fd = ::open(fpath.c_str(), flags, perms); if(_fd==-1){ destroy(); return false; } return true; }
+	static FD_T openFd(const CString& fpath, char mode){ int flags = 0; mode_t perms = 0744; // O_CREAT
+		switch(mode){ case IO_READ: { flags = O_RDONLY; break; } case IO_WRITE: { flags = O_WRONLY | O_CREAT | O_TRUNC; break; }
+			case IO_APPEND: { flags = O_WRONLY | O_CREAT | O_APPEND; break; } } return ::open(fpath.c_str(), flags, perms); }
+			
+	static int read(FD_T fd, char* ptr, size_t size){ return ::read(fd, ptr, size); }
+	static int write(FD_T fd, const char* ptr, size_t size){ return ::write(fd, ptr, size); }
+	int read(char* ptr, size_t size){ return ::read(_fd, ptr, size); }
+	int write(const char* ptr, size_t size){ return ::write(_fd, ptr, size); }
+	
+	static void destroy(FD_T fd){ ::close(fd); }
+	void destroy(){ destroy(_fd); _fd=-1; }
+	void close(){ if(isOpen()) destroy(_fd); _fd=-1; }
+	
+	static size_t size(FD_T fd){ struct stat st; if(fstat(fd, &st)==-1) return NPOS; return (size_t)st.st_size; }
 	
 	size_t pos(){ return (size_t)lseek(_fd, 0, SEEK_CUR); }
 	void setPos(size_t pos){ lseek(_fd, (off_t)pos, SEEK_SET); }
-	size_t size(){ struct stat st; if(fstat(_fd, &st)==-1) return NPOS; return (size_t)st.st_size; }
-	void close(){ ::close(_fd); _fd=-1; }
-	
-	int read(char* ptr, size_t size){ return ::read(_fd, ptr, size); }
-	int write(const char* ptr, size_t size){ return ::write(_fd, ptr, size); }
 #endif	
+	bool isOpen(){ return isOpen(_fd); }
+	bool is_open(){ return isOpen(_fd); }
+	bool open(const CString& fpath, char mode){ _fd = openFd(fpath, mode); if(isOpen()){ return true; }else{ destroy(); return false; } }
+	size_t size(){ return size(_fd); }
+	
 	size_t tellg(){ return pos(); }
 	void seekg(size_t pos){ setPos(pos); }
 	
@@ -171,29 +182,35 @@ String readFstLine(const CString& path){ FStream f(path, FStream::IO_READ); if(!
 	String line; f.readline(line, true); return line; }
 
 StringMap ConfigRead(const CString& path, bool unescape=false, const CString& delim="="){ Array<String> lines=readLines(path);
-	StringMap config; for(size_t i=0;i<lines.size();i++){ if(lines[i].size()<3||lines[i].startsWith("#")) continue; Array<String> line = lines[i].split(delim);
+	StringMap config; for(size_t i=0;i<lines.size();i++){ if(lines[i].size()<2||lines[i].startsWith("#")) continue; Array<String> line = lines[i].split(delim);
 		config[line[0]]=line.slice(1).join(delim); if(unescape&&config[line[0]][0]=='"'&&config[line[0]].back()=='"'){ config[line[0]]=config[line[0]].slice(1,-1); } } return config; }
 bool ConfigWrite(const CString& path, StringMap config, String delim="="){ Buffer data; String endl="\n";
 	for(StringMap::const_iterator it = config.begin(); it != config.end(); ++it){ data+=it->first+delim+it->second+endl; } return writeFile(path, data); }
 //bool ConfigWriteEx(Object config){}?
 
-ULLMap stat(const CString& path){ ULLMap stinfo;
+struct FileInfo { uint64_t size, blocks, dev, ino, nlink; int64_t atime, mtime, ctime; unsigned int mode, uid, gid; 
+	ULLMap toMap(){ ULLMap map; map["size"]=size; map["blocks"]=blocks; map["dev"]=dev; map["ino"]=ino; map["nlink"]=nlink;
+		map["atime"]=atime; map["mtime"]=mtime; map["ctime"]=ctime; map["mode"]=mode; map["uid"]=uid; map["gid"]=gid; return map; } }; //blocks -> driveSz?
+
+FileInfo stat(const CString& path){ FileInfo info; memset(&info, 0, sizeof(info));
 	#ifdef _WIN32
 	WIN32_FILE_ATTRIBUTE_DATA fileInfo;
-    if(GetFileAttributesExW(_toWStr(path).c_str(), GetFileExInfoStandard, &fileInfo) == 0){ Except("stat: get file attributes fail.\n"); return stinfo; }
+    if(GetFileAttributesExW(_toWStr(path).c_str(), GetFileExInfoStandard, &fileInfo) == 0){ Except("fs::stat(): get file attributes fail.\n"); return info; }
     LARGE_INTEGER fileSize; fileSize.LowPart = fileInfo.nFileSizeLow; fileSize.HighPart = fileInfo.nFileSizeHigh;
-	stinfo["mode"] = (double)fileInfo.dwFileAttributes; stinfo["size"] = (double)fileSize.QuadPart; 
-	stinfo["blocks"] = stinfo["size"]/512.0; stinfo["atime"] = (double)_FtToUnixTime(fileInfo.ftLastAccessTime);
-	stinfo["mtime"] = (double)_FtToUnixTime(fileInfo.ftLastWriteTime); stinfo["ctime"] = (double)_FtToUnixTime(fileInfo.ftCreationTime);
+	info.size = fileSize.QuadPart; info.atime = _FtToUnixTime(fileInfo.ftLastAccessTime); info.mtime = _FtToUnixTime(fileInfo.ftLastWriteTime); 
+	info.ctime = _FtToUnixTime(fileInfo.ftCreationTime); info.mode = fileInfo.dwFileAttributes; //info.blocks = info.size/512.0;
 	#else
-	struct stat statbuf; if(::stat(path.c_str(), &statbuf)!=0){ Except("stat: get stat fail.\n"); return stinfo; }
-	stinfo["dev"]=statbuf.st_dev; stinfo["mode"]=statbuf.st_mode; stinfo["size"]=statbuf.st_size; stinfo["blocks"]=statbuf.st_blocks;
-	stinfo["ino"]=statbuf.st_ino; stinfo["nlink"]=statbuf.st_nlink; stinfo["uid"]=statbuf.st_uid; stinfo["gid"]=statbuf.st_gid;
-	stinfo["atime"]=statbuf.st_atime; stinfo["mtime"]=statbuf.st_mtime; stinfo["ctime"]=statbuf.st_ctime;
+	struct stat statbuf; if(::stat(path.c_str(), &statbuf)!=0){ Except("fs::stat(): get stat fail.\n"); return info; }
+	info.size=statbuf.st_size; info.blocks=statbuf.st_blocks; info.dev=statbuf.st_dev; info.ino=statbuf.st_ino; info.nlink=statbuf.st_nlink;
+	info.mode=statbuf.st_mode; info.uid=statbuf.st_uid; info.gid=statbuf.st_gid; 
+	info.atime=statbuf.st_atime; info.mtime=statbuf.st_mtime; info.ctime=statbuf.st_ctime;
 	#endif 
-	return stinfo; }
+	return info; }
+	
+ULLMap statM(const CString& path){ return stat(path).toMap(); }
 	
 #ifdef _WIN32
+bool isDir(const FileInfo& info){ return ((int)info.mode & FILE_ATTRIBUTE_DIRECTORY)!=0?true:false; }
 bool isDir(const ULLMap& stat){ return ((int)stat.at("mode") & FILE_ATTRIBUTE_DIRECTORY)!=0?true:false; }
 bool copy(const CString& src, const CString& dst){ return CopyFileW(_toWStr(src).c_str(), _toWStr(dst).c_str(), false); }
 bool rename(const CString& oldpath, const CString& newpath){ return MoveFileW(_toWStr(oldpath).c_str(), _toWStr(newpath).c_str()); }
@@ -210,6 +227,7 @@ bool chown(const CString& path, const CString& uowner, const CString& ugroup="")
     DWORD result = SetNamedSecurityInfoW((LPWSTR)wpath.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &sidbuff[0], NULL, NULL, NULL);
     if(result != ERROR_SUCCESS){ return false; } return true; }
 #else
+bool isDir(const FileInfo& info){ return S_ISDIR((int)info.mode)?true:false; }
 bool isDir(const ULLMap& stat){ return S_ISDIR((int)stat.at("mode"))?true:false; }
 bool copy(const CString& src, const CString& dst){ FStream fsrc(src, FStream::IO_READ); FStream fdst(dst, FStream::IO_WRITE); 
 	if(!fsrc.isOpen()||!fdst.isOpen()){ return false; } char _buff[DEF_SIZE]; int rbytes=0;
@@ -224,8 +242,11 @@ bool chown(const CString& path, const CString& uowner, const CString& ugroup="")
 	gid_t gid; struct group* gr = getgrnam(ugroup.c_str()); if(gr){ gid = gr->gr_gid; }else{ gid = pw->pw_gid; }
 	return ::chown(path.c_str(), uid, gid)!=0; }
 #endif
-bool exists(const CString& path){ return stat(path).has("size"); }
 bool isDir(const CString& path){ return isDir(stat(path)); }
+bool exists(const CString& path){ return stat(path).size!=0; }
+uint64_t getFileSz(const CString& path){ return stat(path).size; }
+//uint64_t getFileDriveSz(const CString& path);
+bool mv(const CString& oldpath, const CString& newpath){ return rename(oldpath, newpath); }
 bool rm(const CString& path){ return unlink(path); }
 
 Array<String> readDir(const CString& path){ Array<String> files;
@@ -238,7 +259,6 @@ Array<String> readDir(const CString& path){ Array<String> files;
     struct dirent* entry; while((entry = readdir(dir)) != NULL){ String name=entry->d_name; files.push(name); } closedir(dir);
 #endif
 	return files; }
-//struct FileInfo {};
 //Array<String> readDirEx(const CString& path);
 	
 String dirname(const CString& path){ size_t pos = path.find_last_of("/\\");  

@@ -7,6 +7,16 @@
 - [ncpp::crypto::AES::decryptCBC](#ncppcryptoaesdecryptcbc)
 - [ncpp::crypto::AES::encryptGCM](#ncppcryptoaesencryptgcm)
 - [ncpp::crypto::AES::decryptGCM](#ncppcryptoaesdecryptgcm)
+- [ncpp::crypto::AES::CBC](#ncppcryptoaescbc)
+	- [CBC::encrypt()](#cbcencrypt)
+	- [CBC::decrypt()](#cbcdecrypt)
+	- [CBC.reset()](#cbcreset)
+	- [CBC.setKey()](#cbcsetkey)
+	- [CBC.setIV()](#cbcsetiv)
+	- [CBC.encryptChunk()](#cbcencryptchunk)
+	- [CBC.encryptFinal()](#cbcencryptfinal)
+	- [CBC.decryptChunk()](#cbcdecryptchunk)
+	- [CBC.decryptFinal()](#cbcdecryptfinal)
 - [ncpp::crypto::MD5](#ncppcryptomd5)
 	- [MD5::hash()](#md5hash)
 	- [MD5.reset()](#md5reset)
@@ -22,7 +32,7 @@
 ```cpp
 Buffer randomBytes(size_t length)
 ```
-Использует API операционной системы для обеспечения случайности которая может подходить для криптографических целей.
+Использует `API` операционной системы для обеспечения энтропии которая может подходить для криптографических целей.
 	
 ## ncpp::crypto::AES::encryptECB
 ```cpp
@@ -59,6 +69,66 @@ Buffer encryptGCM(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer 
 Buffer decryptGCM(const Buffer& key, Buffer value, Buffer iv=Buffer(12), Buffer aad=Buffer())
 ```
 Расшифровывает по алгоритму `AES-GCM`.
+
+## ncpp::crypto::AES::CBC
+```
+CBC();
+CBC(const Buffer& key, Buffer iv1=Buffer(16, 0));
+```
+
+### CBC::encrypt()
+```cpp
+static Buffer encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0));
+```
+-
+
+### CBC::decrypt()
+```cpp
+static Buffer decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0));
+```
+-
+
+### CBC.reset()
+```cpp
+CBC& reset();
+```
+-
+
+### CBC.setKey()
+```cpp
+CBC& setKey(const Buffer& key);
+```
+-
+
+### CBC.setIV()
+```cpp
+CBC& setIV(const Buffer& iv1);
+```
+-
+
+### CBC.encryptChunk()
+```cpp
+Buffer encryptChunk(const Buffer& input);
+```
+-
+
+### CBC.encryptFinal()
+```cpp
+Buffer encryptFinal();
+```
+Получает финальный остаток последнего блока и сбрасывает состояние.
+
+### CBC.decryptChunk()
+```cpp
+Buffer decryptChunk(const Buffer& input);
+```
+-
+
+### CBC.decryptFinal()
+```cpp
+Buffer decryptFinal();
+```
+Получает финальный остаток последнего блока и сбрасывает состояние.
 	
 ## ncpp::crypto::MD5
 ```cpp
@@ -116,4 +186,4 @@ SHA3(const Buffer& input, int bitlen = 256);
 template <typename T>
 Buffer checksum(T& algo, const String& path)
 ```
-Использует созданный экземпляр `algo` для вычисления контрольной суммы файла.
+Использует созданный экземпляр хеширования `algo` для вычисления контрольной суммы файла.

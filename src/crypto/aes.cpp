@@ -219,15 +219,15 @@ namespace ncpp{ namespace crypto{ namespace AES{ static const unsigned char BLOC
 		Buffer expectedTag = GCM_ghash(h, aad, value); XOR(expectedTag, y0);
 		if(tag != expectedTag){ Except("GCM_ghash: Authentication tag mismatch. Tag: "+tag.cout()+"; Expected: "+expectedTag.cout()); return Buffer(); }
 		return decryptedData; }
-}
-	struct AES_CBC { int rounds; Array<Buffer> roundKeys; Buffer iv, iv0, tail; static const unsigned char blockSz=AES::BLOCKSZ; //lastDecBlock
-		AES_CBC() : rounds(-1){ iv0=Buffer(16, 0); reset(); }
-		AES_CBC(const Buffer& key, Buffer iv1=Buffer(16, 0)) : rounds(-1){ setIV(iv1); setKey(key); }
+		
+	struct CBC { int rounds; Array<Buffer> roundKeys; Buffer iv, iv0, tail; static const unsigned char blockSz=AES::BLOCKSZ; //lastDecBlock
+		CBC() : rounds(-1){ iv0=Buffer(16, 0); reset(); }
+		CBC(const Buffer& key, Buffer iv1=Buffer(16, 0)) : rounds(-1){ setIV(iv1); setKey(key); }
 		static Buffer encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0)){ return AES::encryptCBC(key, value, iv); }
 		static Buffer decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(16, 0)){ return AES::decryptCBC(key, value, iv); }
-		AES_CBC& reset(){ iv=iv0; tail.clear(); return *this; }
-		AES_CBC& setKey(const Buffer& key){ rounds = AES::calc_rounds(key); AES::KeyExpansion(key, roundKeys, rounds); return reset(); }
-		AES_CBC& setIV(const Buffer& iv1){ iv=iv0=iv1; return *this; }
+		CBC& reset(){ iv=iv0; tail.clear(); return *this; }
+		CBC& setKey(const Buffer& key){ rounds = AES::calc_rounds(key); AES::KeyExpansion(key, roundKeys, rounds); return reset(); }
+		CBC& setIV(const Buffer& iv1){ iv=iv0=iv1; return *this; }
 		
 		Buffer encryptChunk(const Buffer& input){ Buffer out; if(roundKeys.empty() || iv.size() != 16){ return out; }
 			Buffer work; if(!tail.empty()){ work.push(tail.data(), tail.size()); tail.clear(); }
@@ -264,7 +264,7 @@ namespace ncpp{ namespace crypto{ namespace AES{ static const unsigned char BLOC
 				// for(size_t i = 0; i < fullBytes; i += blockSz){
 					// Buffer block = tail.slice(i, i + blockSz); Buffer decBlock = AES::decryptBlock(roundKeys, block, rounds);
 					// AES::XOR(decBlock, iv); out.push(decBlock.data(), decBlock.size()); iv = block; }
-				// if(fullBytes < tail.size()){ Except("AES_CBC: Incomplete final block. Remaining bytes: " + dtos(tail.size()-fullBytes)); } tail.clear(); }
+				// if(fullBytes < tail.size()){ Except("AES::CBC: Incomplete final block. Remaining bytes: " + dtos(tail.size()-fullBytes)); } tail.clear(); }
 			// AES::removePKCS7Padding(out, blockSz); reset(); return out; }
 			
 		Buffer decryptChunk(const Buffer& input){ Buffer out; if(roundKeys.empty() || iv.size() != blockSz){ return out; } Buffer work;
@@ -282,23 +282,25 @@ namespace ncpp{ namespace crypto{ namespace AES{ static const unsigned char BLOC
 		}
 
 		Buffer decryptFinal(){ Buffer out; if(roundKeys.empty() || iv.size() != blockSz){ return out; }
-			if(tail.size() != blockSz){ Except("AES_CBC: Invalid final block size: " + dtos(tail.size())); reset(); return out; }
+			if(tail.size() != blockSz){ Except("AES::CBC: Invalid final block size: " + dtos(tail.size())); reset(); return out; }
 			Buffer block; block.push(tail.data(), blockSz); out = AES::decryptBlock(roundKeys, block, rounds);
 			AES::XOR(out, iv); AES::removePKCS7Padding(out, blockSz); reset(); return out; }
 	};
 	
-	struct AES_GCM { int rounds; Array<Buffer> roundKeys; Buffer iv, iv0, tail;
-		AES_GCM() : rounds(-1){ iv0=Buffer(12, 0); reset(); }
-		AES_GCM(const Buffer& key, Buffer iv1=Buffer(12, 0)) : rounds(-1){ setIV(iv1); setKey(key); }
+	struct GCM { int rounds; Array<Buffer> roundKeys; Buffer iv, iv0, tail;
+		GCM() : rounds(-1){ iv0=Buffer(12, 0); reset(); }
+		GCM(const Buffer& key, Buffer iv1=Buffer(12, 0)) : rounds(-1){ setIV(iv1); setKey(key); }
 		static Buffer encrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12, 0), Buffer aad=Buffer()){ return AES::encryptGCM(key, value, iv, aad); }
 		static Buffer decrypt(const Buffer& key, Buffer value, Buffer iv=Buffer(12, 0), Buffer aad=Buffer()){ return AES::decryptGCM(key, value, iv, aad); }
-		AES_GCM& reset(){ iv=iv0; tail.clear(); return *this; }
-		AES_GCM& setKey(const Buffer& key){ rounds = AES::calc_rounds(key); AES::KeyExpansion(key, roundKeys, rounds); return reset(); }
-		AES_GCM& setIV(const Buffer& iv1){ iv=iv0=iv1; return *this; }
+		GCM& reset(){ iv=iv0; tail.clear(); return *this; }
+		GCM& setKey(const Buffer& key){ rounds = AES::calc_rounds(key); AES::KeyExpansion(key, roundKeys, rounds); return reset(); }
+		GCM& setIV(const Buffer& iv1){ iv=iv0=iv1; return *this; }
 		
 		Buffer encryptChunk(const Buffer& input);
 		Buffer encryptFinal();
 		Buffer decryptChunk(const Buffer& input);
 		Buffer decryptFinal();
 	};
+}
+	
 }}

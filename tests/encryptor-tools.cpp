@@ -5,7 +5,7 @@ Console cons;
 
 #define SOFT_VERSION "Encrypt Tools v0.0.0 | powered by ncpp Project (" NCPP_VER ")"
 
-AES_CBC aescbc; Buffer key; Array<String> algos; int algoIdx=0;
+AES::CBC aescbc; Buffer key; Array<String> algos; int algoIdx=0;
 
 bool checkAESKey(){ if(key.empty()){ print("(!) key не установлен. Установите командой: key <ключ>"); return false; } 
 	if(key.size()!=16&&key.size()!=24&&key.size()!=32){ print("(!) key некоректной длинны. (необходимо 128/192/256 бит)"); return false; } return true; }
@@ -30,12 +30,15 @@ String BytesToStr(long long bytes=-1, char cnt=2){
 	return dtos(bytes/1099511627776.0, cnt)+" Tb"; }
 
 void onInput(const String& inp){ if(inp.empty()) return; Array<String> cmd = inp.splitTokens(); String body; if(cmd.size()>1) body=inp.splitTokens(1)[1];
-	if(cmd[0]=="help"){ print("Commands: \n  cls - очистить экран\n  key - установить ключ\n  showkey - показать ключ\n  algo - текущий алгоритм" \
-		"\n  encrypt - зашифровать строку\n  decrypt - расшифровать строку\n  encryptfile - зашифровать файл\n  decryptfile - расшифровать файл" \
+	if(cmd[0]=="help"){ print("Commands: \n  cls - очистить экран\n  key - установить ключ\n  showkey - показать ключ\n  passphrase - установить ключ через пассфразу" \
+		"\n  algo - текущий алгоритм\n  encrypt - зашифровать строку\n  decrypt - расшифровать строку" \
+		"\n  encryptfile - зашифровать файл\n  decryptfile - расшифровать файл" \
 		"\n  hexgen - генерировать ключ\n  randkey - установить случайный ключ\n  checksum - проверить SHA256 хеш файла"); return; }
 	if(cmd[0]=="cls"||cmd[0]=="clear"){ cons.clear(); return; }
 	if(cmd[0]=="key"){ if(cmd.size()<2){ print("Синтаксис: key <ключ>"); cons << "\n[Текущий ключ]: " << key.size() << " bytes (" << key.size()*8 << " bits)";  return; }
 		key=Buffer::fromHex(cmd[1]); aescbc.setKey(key); cons << "[Новый ключ]: " << key.size()*8 << " bits.\n"; return; }
+	if(cmd[0]=="passphrase"){ if(cmd.size()<2){ print("Синтаксис: passphrase <строка>"); cons << "\n[Текущий ключ]: " << key.size() << " bytes (" << key.size()*8 << " bits)";  return; }
+		key=crypto::SHA256::hash(body); cons << "[Ключ]: " << key.toHex() << " | " << key.size() << " bytes (" << key.size()*8 << " bits)"; return; }
 	if(cmd[0]=="showkey"){ cons << "Текущий ключ: " << key.toHex() << " | " << key.size() << " bytes (" << key.size()*8 << " bits)"; return; }
 	if(cmd[0]=="algo"){ cons << "Текущий алгоритм: " << algos[algoIdx] << " | Key Len: " << key.size()*8 << " bits.\n"; return; }
 	if(cmd[0]=="encrypt"){ if(!checkAESKey()) return; if(cmd.size()<2){ print("Синтаксис: encrypt <строка>"); return; }

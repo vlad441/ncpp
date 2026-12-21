@@ -42,10 +42,10 @@ void aes_test(){ Buffer key128(16, 4), key256(32, 4), iv(16, 0), ivGCM(12, 0), m
 	// encrypted=AES::encryptGCM(key256, msg, ivGCM); TEST_EQ(encrypted, Buffer::fromHex("3879401be7ca600db9b826c083dcb4bb7984f6647c40"));
 	// NextTest("crypto::AES::decryptGCM()"); decrypted=AES::decryptGCM(key256, encrypted, ivGCM); TEST_EQ(msg, decrypted); //Expected tag: <Buffer 5c 56 9a 78 74 a3 ce 9d b5 ac 8e 47 66 33 ac 3d>
 	
-	NextTest("crypto::AES_CBC.encryptChunk()"); AES_CBC aescbc(key256); encrypted=""; decrypted="";
+	NextTest("crypto::AES::CBC.encryptChunk()"); AES::CBC aescbc(key256); encrypted=""; decrypted="";
 	encrypted+=aescbc.encryptChunk("He"); encrypted+=aescbc.encryptChunk("llo"); encrypted+=aescbc.encryptChunk(", ncpp. AES test."); encrypted+=aescbc.encryptFinal();
 	TEST_EQ(encrypted, Buffer::fromHex("f179e114a4c0e16827ff5c0e02ad3cb24d24fa9ffb39111202a0e70182d5ffa4"));
-	NextTest("crypto::AES_CBC.decryptChunk()"); decrypted+=aescbc.decryptChunk(encrypted); decrypted+=aescbc.decryptFinal(); TEST_EQ(msg, decrypted);
+	NextTest("crypto::AES::CBC.decryptChunk()"); decrypted+=aescbc.decryptChunk(encrypted); decrypted+=aescbc.decryptFinal(); TEST_EQ(msg, decrypted);
 }
 
 void rsa_test(){ long long rsa_time=0; RSA::KeyPair rsakeys;

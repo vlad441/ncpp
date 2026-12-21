@@ -47,7 +47,7 @@ namespace ncpp{ namespace crypto{
 	Buffer checksum(T& algo, const String& path){ algo.reset(); FStream f(path, FStream::IO_READ);
 		if(!f.isOpen()){ Except("crypto::checksum: open file err: "); print(path); print("\n"); return Buffer(); }
 		Buffer buff(_DEFBUFF); while(f.read(&buff)>0){ algo.update(buff); } f.close(); return algo.digest(); }
-	//AES_CBC
+	//AES::CBC
 	template <typename T>
 	bool encryptFile(T& algo, const String& path, const String& npath){ algo.reset();
 		FStream f(path, FStream::IO_READ); if(!f.isOpen()){ Except("crypto::encryptFile: open file err: "); print(path); print("\n"); return false; }
